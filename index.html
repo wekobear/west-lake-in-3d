@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>西湖入画 · 湖山志</title>
+<meta name="description" content="西湖五景三维导览 · 地理示意，非实时导航">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./detail.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a63a2b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f6f1e5' font-family='Songti SC,serif'%3E湖%3C/text%3E%3C/svg%3E">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+  <!-- 首屏题签 / 加载 -->
+  <div id="boot" aria-live="polite">
+    <div class="boot-card">
+      <span class="seal" aria-hidden="true">湖</span>
+      <h1 class="boot-title">西湖入画</h1>
+      <p class="boot-sub">全湖预览 · 五景导览</p>
+      <div class="boot-progress" role="progressbar" aria-label="加载进度"><i id="boot-bar"></i></div>
+      <p id="boot-msg" class="boot-msg">正在铺展湖山…</p>
+      <button id="boot-retry" class="ghost-btn" hidden>重试</button>
+    </div>
+  </div>
+
+  <!-- 三维画布层 -->
+  <div id="stage">
+    <canvas id="gl" aria-label="西湖三维示意图"></canvas>
+    <div id="labels"></div>
+    <div id="lens-bar" hidden>
+      <div id="load-state" role="status" aria-live="polite"></div>
+      <div class="lens-row">
+        <button id="together">回到整景</button>
+        <button id="part-size" hidden>全件</button>
+        <label><span>机位</span><select id="lens" aria-label="切换三维机位"></select></label>
+        <button id="still-inline" hidden aria-haspopup="dialog" aria-label="同机位渲染">渲染</button>
+        <button id="models" aria-haspopup="dialog">模型库</button>
+        <button id="expand" aria-label="展开三维画面" aria-pressed="false" title="展开三维画面">展开</button>
+      </div>
+    </div>
+    <div id="north3d" aria-hidden="true"><i id="north-needle">▲</i><b>北</b></div>
+  </div>
+
+  <!-- 静态 SVG 底图层（无 WebGL / 无 GLB / ?flat=1 时） -->
+  <div id="flat" hidden>
+    <svg id="flat-svg" role="img" aria-label="西湖平面示意图"></svg>
+    <div id="flat-labels"></div>
+  </div>
+
+  <!-- 左上题签 -->
+  <header id="brand">
+    <div class="brand-sign">
+      <h1 class="brand-title">西湖入画</h1>
+      <span class="seal seal-sm" aria-hidden="true">志</span>
+    </div>
+    <p class="brand-sub">全湖预览 · 五景导览 <span class="ver">v0.1.0</span></p>
+  </header>
+
+  <!-- 右上视图控件 -->
+  <nav id="viewnav" aria-label="视图">
+    <button id="walk-in" hidden aria-haspopup="dialog">精细模型</button>
+    <button id="btn-film" aria-haspopup="dialog"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8 3 15Z"/></svg>60 秒漫游</button>
+    <button id="btn-flat" class="ghost-btn" title="切换静态底图" aria-pressed="false">底图</button>
+    <button id="btn-north" class="ghost-btn" title="回到北向俯瞰">全湖</button>
+  </nav>
+
+  <!-- 底部景名导航 -->
+  <nav id="spotnav" aria-label="景点">
+    <button class="spot-btn" data-spot="overview">全湖</button>
+    <span class="nav-rule" aria-hidden="true"></span>
+    <button class="spot-btn" data-spot="duan">断桥残雪</button>
+    <button class="spot-btn" data-spot="ping">平湖秋月</button>
+    <button class="spot-btn" data-spot="su">苏堤春晓</button>
+    <button class="spot-btn" data-spot="san">三潭印月</button>
+    <button class="spot-btn" data-spot="lei">雷峰夕照</button>
+  </nav>
+
+  <!-- 信息卷轴 -->
+  <aside id="panel" hidden aria-label="景点介绍">
+    <button id="panel-close" class="panel-x" aria-label="收起介绍">×</button>
+    <div id="panel-body">
+      <div class="panel-head"><h2 id="p-name"></h2>
+      <button id="show-still" aria-haspopup="dialog">看渲染</button>
+      <button id="to-routes">游线 ↓</button></div>
+      <div id="near" aria-label="进入精细模型"></div>
+      <section class="p-sec"><h3>史实</h3><p id="p-history"></p></section>
+      <section class="p-sec p-legend"><h3>传说</h3><p id="p-legend"></p></section>
+      <section class="p-sec"><h3>来源</h3><ul id="p-sources"></ul></section>
+      <section class="p-sec"><h3>游线 <span id="p-mode-legend" class="mode-legend"></span></h3><div id="p-routes"></div><p class="guide-note">线宽与高度仅用于标示路线。请按现场指引通行，入口、船班和开放状态待核。</p></section>
+    </div>
+  </aside>
+
+  <dialog id="entrance" aria-labelledby="entrance-title">
+    <form method="dialog"><h2 id="entrance-title">近看西湖</h2><button aria-label="关闭精细模型">关闭 ×</button></form>
+    <div id="gallery"><button type="button" data-view="duan/258"><img src="./frames/258.jpg" alt="" loading="lazy"><span>断桥<small>贴水看桥拱</small></span></button>
+<button type="button" data-view="duan/455"><img src="./frames/455.jpg" alt="" loading="lazy"><span>白堤<small>岸边系舟</small></span></button>
+<button type="button" data-view="ping/560"><img src="./frames/560.jpg" alt="" loading="lazy"><span>平湖秋月<small>临湖立面</small></span></button>
+<button type="button" data-view="ping/G1"><img src="./frames/G1.jpg" alt="" loading="lazy"><span>御书楼<small>走进月门</small></span></button>
+<button type="button" data-view="ping/G2"><img src="./frames/G2.jpg" alt="" loading="lazy"><span>御书楼<small>临窗望湖</small></span></button>
+<button type="button" data-view="san/760"><img src="./frames/760.jpg" alt="" loading="lazy"><span>三潭印月<small>石塔近观</small></span></button>
+<button type="button" data-view="su/1100"><img src="./frames/1100.jpg" alt="" loading="lazy"><span>苏堤<small>映波桥影</small></span></button>
+<button type="button" data-view="lei/F7"><img src="./frames/F7.jpg" alt="" loading="lazy"><span>雷峰塔<small>南阶仰望</small></span></button>
+</div>
+    <div class="gallery-foot"><p>点图进入三维，可拖动和缩放。</p><select id="quick-lens" aria-label="直接前往任一三维机位"><option value="" disabled selected>全部机位</option></select><button id="all-models">全部构件 →</button></div>
+  </dialog>
+  <dialog id="library" aria-labelledby="lib-title">
+      <form method="dialog"><h2 id="lib-title">西湖模型库</h2><button aria-label="关闭模型库">关闭 ×</button></form>
+      <p id="lib-info"></p>
+      <div class="filters"><select id="collection" aria-label="选择所属区域"></select><input type="search" id="search" placeholder="搜索构件或树木" aria-label="搜索模型"></div>
+      <div class="lib-modes" role="group" aria-label="浏览方式">
+        <button type="button" id="lib-thumbs" aria-pressed="true">按模型</button>
+        <button type="button" id="lib-objects" aria-pressed="false">全部对象</button>
+      </div>
+      <div id="lib-results"></div>
+      <div id="lib-gallery" hidden></div>
+      <p id="lib-note">单独查看构件，拖动旋转，双指缩放。切换机位可回到整景。</p>
+    </dialog>
+    <dialog id="still" aria-labelledby="still-name">
+    <form method="dialog"><span id="still-name"></span><button aria-label="关闭试拍">关闭 ×</button></form>
+    <img alt="">
+    <p>Blender 工程试拍 · 当代景观艺术拟合</p>
+  </dialog>
+  <!-- 免责与版权 -->
+  <footer id="foot">
+    <p>入口、开放与船班请现场确认 · 地理示意，非实时导航<br><a href="https://github.com/wekobear/west-lake-in-3d/blob/main/CREDITS.md" target="_blank" rel="noopener">来源与许可</a> · 地形 Copernicus DEM · 岸线 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+  </footer>
+
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="./overview.js"></script>
+</body>
+</html>
