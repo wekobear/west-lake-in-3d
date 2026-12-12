@@ -1,0 +1,220 @@
+{
+  "duan": {
+    "name": "断桥残雪",
+    "history": "南宋时，断桥残雪已列入西湖十景。断桥在白堤东端。雪后向阳的桥面先露出来，从宝石山望去，白堤像一条在桥头断开的银链。",
+    "legend": "《白蛇传》里，许仙与白娘子在断桥相识。",
+    "sources": [
+      {
+        "title": "杭州网·西湖申遗专题《断桥残雪》",
+        "url": "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3773072.htm"
+      }
+    ],
+    "routes": [
+      {
+        "name": "从断桥走上白堤",
+        "mode": "walk",
+        "stops": [
+          "断桥",
+          "锦带桥",
+          "平湖秋月"
+        ],
+        "note": "在断桥向西望孤山，沿白堤走到堤中段的锦带桥，再到西端看外湖。 地图止于平湖秋月北桥口。",
+        "sources": [
+          "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3773072.htm",
+          "https://travel.hangzhou.com.cn/local/content/2021-03/01/content_7918250.htm",
+          "https://z.hangzhou.com.cn/2020/rwwhql/content/content_7733497.htm"
+        ]
+      },
+      {
+        "name": "沿北山街看断桥",
+        "mode": "walk",
+        "stops": [
+          "西泠桥",
+          "新新饭店",
+          "断桥"
+        ],
+        "note": "沿北山街向东走，在新新饭店临湖一侧停留，再到断桥看堤岸与湖面的交界。 由西泠桥北端起步。",
+        "sources": [
+          "https://travel.hangzhou.com.cn/lyzx/content/2026-11/25/content_9376657.html",
+          "https://ori.hangzhou.com.cn/ornews/content/2024-09/04/content_8782976.htm"
+        ]
+      }
+    ]
+  },
+  "ping": {
+    "name": "平湖秋月",
+    "history": "平湖秋月原指西湖秋夜赏月的情景。清康熙三十八年，康熙在孤山题写景名。此后，白堤西端这片临湖台榭成了固定的赏月处。",
+    "legend": "",
+    "sources": [
+      {
+        "title": "杭州西湖博物馆《“童”话西湖 · 平湖秋月》",
+        "url": "https://z.hangzhou.com.cn/2020/rwwhql/content/content_7733497.htm"
+      }
+    ],
+    "routes": [
+      {
+        "name": "从孤山到湖面",
+        "mode": "walk",
+        "stops": [
+          "西泠桥",
+          "孤山",
+          "平湖秋月"
+        ],
+        "note": "沿孤山湖岸往白堤方向走，到平湖秋月伸向水面的平台看湖。 由西泠桥孤山一端出发，地图止于北桥口。",
+        "sources": [
+          "https://travel.hangzhou.com.cn/lyzx/content/2026-11/25/content_9376657.html",
+          "https://z.hangzhou.com.cn/2020/rwwhql/content/content_7733497.htm"
+        ]
+      },
+      {
+        "name": "从御碑亭到锦带桥",
+        "mode": "walk",
+        "stops": [
+          "平湖秋月御碑亭",
+          "平湖秋月临湖平台",
+          "锦带桥"
+        ],
+        "note": "先看御碑亭，再到平台远望湖中岛屿，随后沿白堤向东走到锦带桥。 水院内路线未核实，图线从北桥口起。",
+        "sources": [
+          "https://z.hangzhou.com.cn/2020/rwwhql/content/content_7733497.htm",
+          "https://travel.hangzhou.com.cn/local/content/2021-03/01/content_7918250.htm"
+        ]
+      }
+    ]
+  },
+  "su": {
+    "name": "苏堤春晓",
+    "history": "北宋元祐五年（1090年），苏轼主持疏浚西湖，用湖泥筑成长堤。苏堤纵贯西湖西部水面，六座桥串起两岸，春晨可看桃花与垂柳。",
+    "legend": "",
+    "sources": [
+      {
+        "title": "杭州网·西湖申遗专题《苏堤春晓》",
+        "url": "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3772923.htm"
+      },
+      {
+        "title": "澎湃政务《苏堤上的六座桥你能认全吗？》",
+        "url": "https://www.thepaper.cn/newsDetail_forward_19443734"
+      }
+    ],
+    "routes": [
+      {
+        "name": "南段望山",
+        "mode": "walk",
+        "stops": [
+          "苏堤南端",
+          "映波桥",
+          "锁澜桥",
+          "望山桥",
+          "苏堤春晓御碑亭"
+        ],
+        "note": "从南往北，过锁澜桥时看小瀛洲，在望山桥望向西山。御碑亭在压堤桥南侧。 碑亭位置按压堤桥南侧示意。",
+        "sources": [
+          "https://ori.hangzhou.com.cn/ornews/content/2024-09/04/content_8782976.htm",
+          "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3772923.htm",
+          "https://www.thepaper.cn/newsDetail_forward_19443734"
+        ]
+      },
+      {
+        "name": "北段看晨光",
+        "mode": "walk",
+        "stops": [
+          "跨虹桥",
+          "东浦桥",
+          "压堤桥",
+          "苏堤春晓御碑亭"
+        ],
+        "note": "从北往南，清晨可在东浦桥朝东看日出，过压堤桥后到碑亭。 碑亭位置按压堤桥南侧示意。",
+        "sources": [
+          "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3772923.htm",
+          "https://www.thepaper.cn/newsDetail_forward_19443734"
+        ]
+      }
+    ]
+  },
+  "san": {
+    "name": "三潭印月",
+    "history": "今天的三潭印月包括外湖西南部的小瀛洲和岛南水中的三座石塔。明代，岛上逐渐形成田字形园林，站在岸边能看见岛中还有湖。",
+    "legend": "",
+    "sources": [
+      {
+        "title": "杭州网·西湖申遗专题《三潭印月》",
+        "url": "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3773112.htm"
+      }
+    ],
+    "routes": [
+      {
+        "name": "从湖滨上岛",
+        "mode": "boat",
+        "stops": [
+          "一公园码头",
+          "小瀛洲",
+          "三潭印月御碑亭",
+          "我心相印亭"
+        ],
+        "note": "选上岛游。登岛后步行，从碑亭过三折曲桥，到岛南看三塔。当天是否开航、返程码头和末班时间请在登船前确认。 图上只画去程船段，泊位示意。",
+        "sources": [
+          "https://hznews.hangzhou.com.cn/chengshi/content/2024-10/02/content_8795813.htm",
+          "https://mdaily.hangzhou.com.cn/dskb/2025/01/27/article_detail_2_20250127A071.html",
+          "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3773112.htm"
+        ]
+      },
+      {
+        "name": "从花港上岛",
+        "mode": "boat",
+        "stops": [
+          "花港观鱼码头",
+          "小瀛洲",
+          "小瀛洲内湖",
+          "我心相印亭"
+        ],
+        "note": "先确认当天有上岛船及返程安排。登岛后沿内湖散步，再到岛南亭边望塔。水中三塔无法步行抵达。 只标去程船段，两端泊位未核实。",
+        "sources": [
+          "https://mdaily.hangzhou.com.cn/dskb/2025/01/27/article_detail_2_20250127A071.html",
+          "https://hznews.hangzhou.com.cn/chengshi/content/2024-10/02/content_8795813.htm",
+          "https://z.hangzhou.com.cn/011xhsy/content/2011-06/21/content_3773112.htm"
+        ]
+      }
+    ]
+  },
+  "lei": {
+    "name": "雷峰夕照",
+    "history": "雷峰塔在西湖南岸的夕照山上，初建于吴越时期。旧塔于1924年倒塌，2002年重建的新塔内保留着旧塔遗址。",
+    "legend": "《白蛇传》中，法海把白娘子镇在雷峰塔下。",
+    "sources": [
+      {
+        "title": "韵味杭州《雷峰塔》",
+        "url": "https://ywhz.hangzhou.com.cn/yjls/content/content_6218549.htm"
+      }
+    ],
+    "routes": [
+      {
+        "name": "长桥望塔",
+        "mode": "walk",
+        "stops": [
+          "长桥公园",
+          "南山路",
+          "雷峰塔景区"
+        ],
+        "note": "先在长桥隔水望塔，再沿南山路向西走到塔下。登塔入口和开放时间以当日公示为准。 图线止于景区外。",
+        "sources": [
+          "https://ywhz.hangzhou.com.cn/yjls/content/content_6218549.htm",
+          "https://ori.hangzhou.com.cn/ornews/content/2024-09/04/content_8782976.htm"
+        ]
+      },
+      {
+        "name": "从苏堤走到净寺",
+        "mode": "walk",
+        "stops": [
+          "苏堤南端",
+          "苏东坡纪念馆",
+          "雷峰塔景区",
+          "净寺"
+        ],
+        "note": "在纪念馆外停留，沿南山路向东走到雷峰塔景区，再从对面的净寺一侧回望。沿途可在馆寺外观景。 纪念馆仅标方位，过街处待现场确认。",
+        "sources": [
+          "https://ori.hangzhou.com.cn/ornews/content/2024-09/04/content_8782976.htm"
+        ]
+      }
+    ]
+  }
+}
