@@ -1,0 +1,20 @@
+[
+  {
+    "frame": 258,
+    "mean_abs_difference": 0.0001,
+    "p99": 0.0,
+    "maximum": 1
+  },
+  {
+    "frame": 760,
+    "mean_abs_difference": 0.0007,
+    "p99": 0.0,
+    "maximum": 1
+  },
+  {
+    "frame": 1330,
+    "mean_abs_difference": 0.0001,
+    "p99": 0.0,
+    "maximum": 1
+  }
+]

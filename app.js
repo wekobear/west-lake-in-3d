@@ -89,7 +89,6 @@ class Guide {
     this.bindChrome();
     mountCinema(this);
     this.assets=new InteractiveLake(this);
-    this.assets.sync=()=>this.assets.remember();this.closeup=null;
   }
 
   spotName(id) {
@@ -1108,7 +1107,6 @@ main().then(()=>{
   const openLink=()=>{
     const [id,key]=(location.hash||'').replace(/^#/,'').split('/');
     if(id!=='catalog'&&$('#library').open)$('#library').close();
-    if(id==='catalog'||id==='models')return;
     if(id==='catalog'&&g.mode==='three'){
       if($('#entrance').open)$('#entrance').close();
       if(g.spot)g.go('overview');
@@ -1123,13 +1121,13 @@ main().then(()=>{
     if($('#entrance').open)$('#entrance').close();
     if(!SPOT_IDS.includes(id)){if(!id&&g.spot)g.go('overview');return}
     g.go(id);
-    if(false&&g.mode==='three'&&/^mesh-\d+$/.test(key)){
+    if(g.mode==='three'&&/^mesh-\d+$/.test(key)){
       const ticket=g.assets.ticket;
       g.assets.init().then(()=>{if(g.assets.ticket!==ticket)return;const item=g.assets.items.get(+key.slice(5));if(item)g.assets.enter('item',item)});
       return
     }
     if(key==='route1'||key==='route2')g.selectRoute(key==='route1'?0:1);
-    else if(g.closeup&&key&&g.mode==='three'&&[...document.querySelector('#lens').options].some(o=>o.value===key))g.closeup(key);
+    else if(key&&g.mode==='three'&&[...document.querySelector('#lens').options].some(o=>o.value===key))g.closeup(key);
   };
   openLink();window.addEventListener('hashchange',openLink);
 });
