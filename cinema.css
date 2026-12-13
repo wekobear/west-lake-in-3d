@@ -78,3 +78,16 @@
   #cinema .cin-chapters time { width: 3.8rem; }
   #cinema .cin-now { min-height: 44px; }
 }
+
+#cinema .cin-take{font-size:.86rem;min-height:40px;letter-spacing:.055em;color:#fff6de;border:1px solid #dbc29b85;background:#e3c7870f;padding:0 .9rem;margin-left:auto}
+#cinema .cin-take:is(:hover,[aria-pressed="true"]){background:#f2d598;color:#19281e;border-color:#f2d598}
+@media(max-width:590px){
+ #cinema .cin-now {display:grid;grid-template-columns:1fr auto;gap:0 .5rem;padding:6px 0 10px}
+ #cinema .cin-take{grid-column:1 / -1;grid-row:2;width:100%;margin:0}
+ #cinema .cin-goto{grid-column:2;grid-row:1}
+}
+
+#cinema .cin-compare { min-height: 44px; padding: 0 .65rem; border:1px solid #dbc29b85; font-size: .85rem; color: var(--cin-gold); white-space: nowrap; }
+#cinema .cin-compare:hover { background:#e3c78719; }
+#cinema .cin-head [hidden] { display:none; }
+@media(max-width:360px){#cinema .cin-head:has(.cin-compare:not([hidden])) time{display:none}}

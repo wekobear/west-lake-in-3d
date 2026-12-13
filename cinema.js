@@ -12,12 +12,13 @@ const chapters = [
 const stamp = t => '00:' + String(t).padStart(2, '0');
 const base = new URL('./film/', import.meta.url);
 const videoURL = new URL('lake.mp4', base).href;
+const bridgeURL = revision => new URL('bridge-r' + revision + '.mp4', base).href;
 const infoURL = new URL('info.json', base).href;
 
 export function mountCinema(guide) {
   const opener = document.getElementById('btn-film');
   if (!opener || document.getElementById('cinema')) return;
-  const css = new URL('./cinema.css', import.meta.url).href;
+  const css = new URL('./cinema.css?v=0.1.1', import.meta.url).href;
   if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(s => s.href === css)) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
@@ -30,7 +31,8 @@ export function mountCinema(guide) {
   dialog.innerHTML = `
     <div class="cin-head">
       <h2 id="cin-title">西湖入画</h2>
-      <span>一日八镜</span>
+      <span class="cin-series">一日八镜</span>
+      <button class="cin-compare" type="button" hidden title="保持当前时间，切换断桥复拍版本">切到 R60</button>
       <time datetime="PT1M">01:00</time>
       <button type="button" class="cin-cross" aria-label="关闭影片" title="关闭影片" autofocus>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3L17 17 M3 17L17 3"/></svg>
@@ -46,6 +48,7 @@ export function mountCinema(guide) {
       </div>
       <div class="cin-now">
         <p aria-live="polite"></p>
+        <button type="button" class="cin-take" aria-pressed="false">断桥复拍 · 12 秒</button>
         <button type="button" class="cin-goto"><span></span><span aria-hidden="true"> ↗</span></button>
       </div>
       <nav aria-label="选择影片章节" class="cin-chapters">${chapters.map((ch, i) => `
@@ -54,7 +57,7 @@ export function mountCinema(guide) {
         </button>`).join('')}
       </nav>
     </div>
-    <p class="cin-note"><span class="cin-meta"></span><span>低分辨率三维动画 · 景观为艺术拟合，非实拍</span></p>`;
+    <p class="cin-note"><span class="cin-meta"></span><span class="cin-caption">低分辨率三维动画 · 景观为艺术拟合，非实拍</span></p>`;
   document.body.append(dialog);
   opener.setAttribute('aria-haspopup', 'dialog');
   opener.setAttribute('aria-controls', 'cinema');
@@ -63,6 +66,24 @@ export function mountCinema(guide) {
   const error = find('.cin-error');
   const buttons = Array.from(dialog.querySelectorAll('[data-scene]'));
   let current = -1;
+  let take = false, edition = '', returnAt = 0;
+  const takeSwitch = find('.cin-take');
+  let revision = 61;
+  const nextRevision = () => ({61:60,60:59,59:58,58:57,57:56,56:55,55:53,53:54,54:61})[revision];
+  const compare = find('.cin-compare');
+  const clock = find('.cin-head time');
+  function updateEdition() {
+    takeSwitch.textContent = take ? '返回 60 秒全片' : '断桥复拍 · 12 秒';
+    takeSwitch.setAttribute('aria-pressed', String(take));
+    find('.cin-series').hidden = take;
+    compare.hidden = !take;
+    compare.textContent = '切到 R' + (nextRevision());
+    compare.setAttribute('aria-label', '正在看 R' + revision + '，' + compare.textContent + ' 的相同时刻');
+    clock.textContent = take ? '00:12' : '01:00';
+    clock.dateTime = take ? 'PT12S' : 'PT1M';
+    find('.cin-meta').textContent = take ? 'R' + revision + ' · 640 × 360 · 每秒 24 张独立画面' : edition || 'R61';
+    video.setAttribute('aria-label', take ? 'R' + revision + ' 断桥清晨复拍，12 秒，无声' : '西湖入画，60 秒三维漫游，无声');
+  }
   let infoController;
   let pending = null;
   let frameCallback;
@@ -81,6 +102,7 @@ export function mountCinema(guide) {
 
   function track(seconds) {
     if (!dialog.open || pending !== null || error.hidden === false) return;
+    if (take) {showChapter(0);return;}
     let i = 0;
     while (i + 1 < chapters.length && seconds >= chapters[i+1].start) i++;
     showChapter(i);
@@ -92,12 +114,17 @@ export function mountCinema(guide) {
     frameCallback = video.requestVideoFrameCallback(nextFrame);
   }
 
-  function launch(index) {
+  function launch(index, closeup = false, start = chapters[index].start, hold = false) {
+    take = closeup;
+    updateEdition();
     showChapter(index);
-    pending = chapters[index].start;
-    if (!error.hidden || !video.getAttribute('src')) {
+    pending = start;
+    const url = take ? bridgeURL(revision) : videoURL;
+    if (!error.hidden || video.getAttribute('src') !== url) {
+      if (frameCallback != null) video.cancelVideoFrameCallback?.(frameCallback);
       error.hidden = true;
-      video.src = videoURL;
+      video.src = url;
+      if (video.requestVideoFrameCallback) frameCallback = video.requestVideoFrameCallback(nextFrame);
     }
     video.muted = true;
     if (video.readyState >= 1) {
@@ -105,6 +132,7 @@ export function mountCinema(guide) {
       pending = null;
     }
     // Keep the play request inside the tap. Native controls remain available if autoplay is blocked.
+    if (hold) {video.pause();video.preload = "auto";video.load();return;}
     const ticket = session;
     video.play().catch(e => {
       if (dialog.open && ticket === session && e.name !== 'AbortError' && e.name !== 'NotAllowedError') error.hidden = false;
@@ -124,7 +152,25 @@ export function mountCinema(guide) {
   });
   video.addEventListener('seeked', () => track(video.currentTime));
   buttons.forEach((button, i) => button.addEventListener('click', () => launch(i)));
-  find('.cin-error button').addEventListener('click', () => launch(current));
+  find('.cin-error button').addEventListener('click', () => launch(current, take));
+  compare.addEventListener('click', () => {
+    if (!take) return;
+    const at = Math.min(12 - 1 / 24, pending ?? video.currentTime);
+    const hold = video.paused && error.hidden;
+    revision = nextRevision();
+    launch(0, true, at, hold);
+  });
+  takeSwitch.addEventListener('click', () => {
+    if (!take) {
+      revision = 61;
+      returnAt = video.ended ? 0 : pending ?? video.currentTime;
+      launch(0, true);
+    } else {
+      let index=0;
+      while (index+1 < chapters.length && chapters[index+1].start <= returnAt) index++;
+      launch(index, false, returnAt);
+    }
+  });
 
   function release() {
     if (dialog.open || !video.hasAttribute('src')) return;
@@ -183,9 +229,7 @@ export function mountCinema(guide) {
     dialog.showModal();
     dialog.scrollTop = 0;
     launch(index);
-    if (video.requestVideoFrameCallback) frameCallback = video.requestVideoFrameCallback(nextFrame);
-    const meta = find('.cin-meta');
-    meta.textContent = '';
+
     infoController = new AbortController();
     fetch(infoURL, {cache:'no-cache', signal:infoController.signal}).then(r => {
       if (r.ok) return r.json();
@@ -193,7 +237,8 @@ export function mountCinema(guide) {
       if (!info || !dialog.open || ticket !== session) return;
       const {revision, width, height, uniqueFPS} = info;
       if ([width,height,uniqueFPS].every(v => Number.isFinite(v) && v > 0) && revision) {
-        meta.textContent = revision + ' · ' + width + ' × ' + height + ' · 每秒 ' + uniqueFPS + ' 张独立画面';
+        edition = revision + ' · ' + width + ' × ' + height + ' · 每秒 ' + uniqueFPS + ' 张独立画面';
+        updateEdition();
       }
     }).catch(() => { /* Metadata is optional. Keep local playback available. */ });
   });

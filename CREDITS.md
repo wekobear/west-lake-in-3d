@@ -9,6 +9,10 @@
 
 > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 
+## 版本与素材
+
+精细网页、断桥复拍和北岸八张检查图对应 R61。御书楼四张检查图对应 R55。60 秒新版影片以 R61 拍摄。全湖底图与旧版工程对应 R47。网页中树枝、石材着色、台阶、室内陈设和水波均包含视觉拟合。外部摄影对照原片未随网页分发。
+
 ## 场景与陈设
 
 [Poly Haven](https://polyhaven.com/license) 的模型、材质和环境光素材采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。场景使用了 Kless Gyzen 的[苔石扫描](https://polyhaven.com/a/rock_moss_set_01)，Rico Cilliers、Rob Tuytel 参与制作的[灌木](https://polyhaven.com/a/shrub_02)与[海岛树](https://polyhaven.com/a/island_tree_02)叶片，以及 Greg Zaal、Jarod Guest 参与制作的 [Kloofendal](https://polyhaven.com/a/kloofendal_43d_clear_puresky)、[Syferfontein 18°](https://polyhaven.com/a/syferfontein_18d_clear_puresky)、[Syferfontein 6°](https://polyhaven.com/a/syferfontein_6d_clear_puresky) 和 [Kloppenheim](https://polyhaven.com/a/kloppenheim_06_puresky) 天空。石材、瓦、树皮、草地、木材、灰泥与织物贴图也来自该素材库。

@@ -13,6 +13,19 @@
 .lens-row select{max-width:176px}
 #load-state{max-width:316px;font-size:.74rem;padding:5px 10px;letter-spacing:.05em;background:#132e28db;color:#fffaf2;width:fit-content;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:none}
 #load-state:empty{display:none}
+.lens-status{display:flex;flex-wrap:wrap;align-items:stretch;max-width:100%;width:fit-content}
+#bridge-play:not([hidden]){display:block;flex:none;padding:5px 11px;min-height:32px;color:#fff9e9;background:#30564d;font:inherit;font-size:12px;border-left:1px solid #adb8a98f;letter-spacing:.06em;cursor:pointer}
+#bridge-play:hover{background:#87422d}
+#bridge-play:focus-visible{outline-color:#fff9e9!important}
+/* 断桥 258 · 跟拍控件：与播放水波同排，入口用印章红突出，退出跟拍随状态出现 */
+#bridge-follow:not([hidden]),#follow-exit:not([hidden]){display:block;flex:none;padding:5px 11px;min-height:32px;color:#fff9e9;font:inherit;font-size:12px;letter-spacing:.06em;cursor:pointer;border-left:1px solid #adb8a98f}
+#bridge-follow:not([hidden]){background:#8c402b}
+#follow-exit:not([hidden]){background:#30564d}
+#bridge-follow[aria-pressed="true"]{background:#63291e}
+#bridge-follow:hover,#follow-exit:hover{background:#63291e}
+#bridge-follow:focus-visible,#follow-exit:focus-visible{outline-color:#fff9e9!important}
+@media(max-width:480px){#bridge-follow:not([hidden]),#follow-exit:not([hidden]){min-height:36px}}
+@media(max-width:480px){.lens-status{width:auto;max-width:calc(100vw - 24px)}.lens-status #load-state{max-width:100%;display:block;line-height:28px;flex:1 1 0;min-width:0}#bridge-play:not([hidden]){min-height:36px}}
 #library{width:min(650px,94vw);max-height:90dvh;padding:20px 22px;color:var(--ink);background:var(--paper);margin:auto;border:1px solid #afa488;box-shadow:var(--shadow)}
 #library::backdrop{background:#0e231fc9}
 #library form{display:flex;justify-content:space-between;align-items:center;gap:16px}
@@ -90,6 +103,15 @@ body:has(#panel:not([hidden])) #brand{display:none}
 .gallery-foot p{color:#625842;font-size:.82rem;line-height:1.55}
 #all-models{background:#2f5046;color:#fff8e5;padding:10px 14px;white-space:nowrap}
 #library .filters select{width:100%;text-overflow:ellipsis}
+#part-dot{position:absolute;z-index:9;width:12px;height:12px;border-radius:50%;border:2px solid #fffcf2;background:#943d28;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #29221577,0 1px 6px #0e242299;pointer-events:none}
+#part-pop:not([hidden]){display:flex;position:absolute;z-index:13;max-width:calc(100% - 16px);box-shadow:0 3px 16px #14252048;background:#faf5eaff;border:1px solid #76634e}
+#part-pop button{display:flex;align-items:center;justify-content:center;min-height:42px;color:#183e36;font:15px var(--serif)}
+#part-view{padding:0 12px;gap:14px;min-width:0}
+#part-view b{white-space:nowrap;color:#8b3c28;font-weight:500;font-size:14px}
+#part-label{display:block;max-width:min(210px,43vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#part-hide{min-width:41px;border-left:1px solid var(--line);font-size:20px!important}
+#part-pop button:focus-visible,#gl:focus-visible{outline:2px solid var(--seal);outline-offset:-3px}
+#part-pop button:hover{background:#e7ddc9}
 body.solo #north3d{display:none}
 body.solo #load-state{background:#733c2f}
 @media(max-width:960px){
@@ -139,3 +161,36 @@ body:not(.fullmodel) #still-inline,#still-inline[hidden]{display:none}
 #lib-gallery .thumb-name{padding-bottom:8px;line-height:1.4}
 #library .lib-modes{margin-bottom:12px}
 @media(max-height:540px){#lib-gallery,#lib-results{min-height:155px}#library .filters{margin:5px 0}}
+
+.lens-status.following #bridge-play:not([hidden]){display:none}
+@media(max-width:480px){
+ #lens-bar{width:min(330px,100vw - 24px)}
+ .lens-status{flex-wrap:nowrap}
+ .lens-status:has(#bridge-follow:not([hidden])) #load-state{padding-inline:8px;font-size:12px}
+ .lens-row label{flex:1 1 auto;min-width:0}
+ .lens-row label span{flex:none}
+ .lens-row select{flex:1 1 0}
+ .lens-status.following #load-state{min-width:0}
+}
+
+/* Give controls their own strip on portrait phones. Leave full screen, single
+   objects, flat maps, route views and the overview at their native size. */
+@media(max-width:680px) and (min-height:530px) and (orientation:portrait) {
+ body:not(.fullmodel):not(.solo):has(#panel:not([hidden])):has(#lens-bar:not([hidden])) {
+  --reading:min(36dvh,365px);
+  #panel {height:var(--reading);max-height:var(--reading)}
+  #stage {display:grid; grid-template-rows:minmax(0,1fr) auto; grid-template-columns:100%;
+          bottom:calc(var(--reading) + 110px); background:var(--paper)}
+  #gl {grid-row:1;min-height:0;min-width:0;width:100%;height:100%}
+  #lens-bar {position:relative;left:auto;bottom:auto;grid-row:2;width:100%;max-width:none}
+  .lens-status {height:38px; width:100%; max-width:none;background:#1b3934;flex-wrap:nowrap}
+  #load-state {background:transparent;flex:1 1 auto;align-self:center;min-width:0;
+              font-size:12px;padding-inline:14px}
+  .lens-status button {padding-inline:14px;min-height:38px}
+  .lens-row {height:44px;border:solid var(--line);border-width:0 0 1px;box-shadow:none;padding:0 4px}
+  .lens-row label {min-width:0;flex:1 1 auto}
+  .lens-row label span {color:#6d6550}
+  .lens-row label,.lens-row button {min-height:42px;padding-inline:12px;font-size:14px}
+  .lens-row select {max-width:none;width:auto;min-height:42px;flex:1 1 0;color:#153e36}
+ }
+}

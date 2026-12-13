@@ -328,16 +328,30 @@ body:has(#panel:not([hidden])) #scale{display:none}
 .endpoint-tag.end b { color: #ffca6a; }
 
 /* ---------- 游线图例固定：滚到游线段落时标题（含步行/船行图例）停在上缘 ---------- */
-.p-sec:last-of-type h3 {
+.p-sec:has(#p-routes) h3 {
   position: sticky; top: -1.15rem; z-index: 2;
   background: rgba(246, 241, 229, .97);
   margin: 0 -1.2rem .4rem; padding: 1.2rem 1.2rem .45rem;
   border-bottom: 1px solid var(--line);
 }
 @media (max-width: 960px) {
-  .p-sec:last-of-type h3 { top: -.9rem; margin: 0 -1rem .4rem; padding: .9rem 1rem .4rem; }
+  .p-sec:has(#p-routes) h3 { top: -.9rem; margin: 0 -1rem .4rem; padding: .9rem 1rem .4rem; }
 }
 
 .route-stops .leg{display:flex;align-items:baseline;gap:.75em;font-variant-numeric:tabular-nums}
 .route-stops .leg strong{flex:none;font-size:.92em;font-weight:600;color:var(--ink)}
 .route-stops .leg+.leg{margin-top:.13em}
+
+
+/* Keep the next heading with its first link in the phone's reading pane. */
+.panel-intro { display: contents; }
+#to-sources { display:none; }
+@media(max-width:680px) and (min-height:530px) and (orientation:portrait) {
+ body:has(#lens-bar:not([hidden])) #panel-body {height:100%;min-height:0}
+ .panel-intro:has(.p-legend:not([hidden])) { display:flow-root;min-height:calc(100% + 1rem) }
+ .panel-intro .history { position:relative }
+ .panel-intro .history h3 { min-height:22px }
+ #to-sources {display:block;position:absolute;top:-6px;right:0;padding:5px 0 5px .5rem;min-height:32px;
+   font-size:.8rem;line-height:1.4;letter-spacing:.04em;color:#395949;}
+ .sources h3:focus-visible {outline-offset:1px}
+}

@@ -1,10 +1,16 @@
-import {binary} from './net.js';
-import {closeups} from './focus.js';
-import {skylight} from './sky.js';
-import {grove} from './grove.js';
-import {forest} from './stands.js';
+import {binary} from './net.js?v=0.1.1';
+import {InspectPart} from './pick.js?v=0.1.1';
+import {dawnAir,duskGround} from './air.js?v=0.1.1';
+import {LakeTime,waveRegion} from './ripples.js?v=0.1.1';
+import {bridgeStone} from './stone.js?v=0.1.1';
+import {Hall,hallData,dressTerrace} from './hall.js?v=0.1.1';
+import {closeups} from './focus.js?v=0.1.1';
+import {skylight,solarDirection} from './sky.js?v=0.1.1';
+import {grove,canopyPatch,setCanopySun} from './grove.js?v=0.1.1';
+import {forest} from './stands.js?v=0.1.1';
 import * as T from 'three';
-import {LakeReflection} from './water.js';
+import {LakeReflection} from './water.js?v=0.1.1';
+import {BridgeFollow,lookHint,fieldAspect} from './lens.js?v=0.1.1';
 const $=id=>document.getElementById(id);
 const order={
  duan:[['home','断桥全貌'],['258','贴水看拱'],['390','白堤柳影'],['455','白堤系舟'],['100','北岸远望'],['A5','桥铭近景'],['A2','侧岸'],['A3','反看桥头'],['A4','桥北回望'],['B2','堤岸'],['B3','桃柳'],['B4','船篷'],['B5','长椅'],['B6','临水石岸']],
@@ -29,7 +35,11 @@ const front=[293,331,194,82,338,140,54,145,334,121,227,295,341,427,196,328];
 const featuredRank=new Map([...new Set([...front,...featured])].map((id,i)=>[id,i]));
 const axis=new T.Vector3(),M=new T.Matrix4(),C=new T.Vector3();
 const mobile=()=>matchMedia('(max-width: 960px)').matches;
-const fetchOne=async(url,kind)=>{if(kind==='arrayBuffer')return binary('./detail/'+url);let r=await fetch('./detail/'+url);if(!r.ok)throw Error('读取失败 '+url);return r[kind]()};
+// G4 side-window rig: lateral slide in world metres along the horizontal
+// screen-right axis. Positive moves the rig right, so the full-height column
+// that the recorded locator frames dead centre leaves the middle of the shot.
+const G4_SIDE=-0.55;
+const fetchOne=async(url,kind)=>{if(kind==='arrayBuffer')return binary('./detail/'+url);let r=await fetch('./detail/'+url+'?v=0.1.1');if(!r.ok)throw Error('读取失败 '+url);return r[kind]()};
 function nearCamera(id){return id==='390'||id==='455'||id.startsWith('B')}
 // GPU buffers reference the original GLB channels, keeping the same seams, indices and material groups.
 function unpack(ab,banks){
@@ -48,10 +58,108 @@ function unpack(ab,banks){
    geo.setAttribute('normal',read(pr.attributes.NORMAL));geo.setIndex(read(pr.indices));
    if(pr.attributes.TEXCOORD_0!==undefined)geo.setAttribute('uv',read(pr.attributes.TEXCOORD_0));
    geo.computeBoundingSphere();
-   return [geo,banks.material(desc.materials[pr.material],desc)]
+   return [geo,banks.material(desc.materials[pr.material],desc,node.extras.sourceId)]
   });out.set(node.extras.sourceId,shapes)
  }
  return out
+}
+// The local geometry has a 1:1 model matrix. Express board grain in the actual
+// longitudinal frame of the slats. The imported photograph runs along its V axis.
+function seatWood(mat,id){
+ const row=id-224;
+ mat.color.setRGB(1,1,1);
+ mat.bumpScale=.00046;
+ mat.roughness=[.59,.63,.61][row];mat.metalness=0.;
+ mat.customProgramCacheKey=()=> 'baidi-board-62-'+id;
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.slatSeed={value:[.063,.437,.753][row]};
+  shader.vertexShader='uniform float slatSeed;varying vec3 slat;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+   #include <uv_vertex>
+   vec3 p62=position-vec3(538.61,1.,-1564.78);
+   float len62=dot(p62.xz,vec2(.59371192,-.80467767));
+   float dep62=dot(p62.xz,vec2(.80467767,.59371192));
+   float high62=step(.062,p62.y);
+   float cross62=mix(dep62+.33*p62.y,p62.y*.96-.28*dep62,high62);
+   float num62=mix(floor((dep62+.1345)/.092),floor((p62.y-.296*dep62-.1053)/.1066)+5.,high62);
+   // Each plank takes a different strip and starts at a different point.
+   vec2 grain62=vec2(cross62/.61+slatSeed+num62*.317,len62*.35+num62*.223+slatSeed);
+   #ifdef USE_MAP
+    vMapUv=grain62;
+   #endif
+   #ifdef USE_BUMPMAP
+    vBumpMapUv=grain62;
+   #endif
+   slat=vec3(num62,len62,high62);
+  `);
+  shader.fragmentShader='varying vec3 slat;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    // An old translucent finish mutes the source's darker pores.
+    float woodGrain=clamp(log2(max(.002,diffuseColor.r)/.048),-2.,2.);
+    float sideTint=sin(slat.x*2.61+.26);
+    float endgrain=smoothstep(.873,.939,abs(slat.y));
+    float wear=(1.-slat.z)*(1.-smoothstep(.25,.89,abs(slat.y)));
+    vec3 finish=mix(vec3(.178,.099,.053),vec3(.227,.152,.094),slat.z);
+    finish*=1.+.092*woodGrain+.091*sideTint-.147*endgrain+.085*wear;
+    finish+=vec3(.002,.005,.007)*woodGrain;
+    diffuseColor.rgb=finish;
+  `);
+ };
+}
+function seatContact(mat,bank){
+ if(!bank.stepSky){
+  const sky=bank.stepSky={value:null,loaded:false};
+  sky.value=new T.TextureLoader().load('./detail/bench-sky.png',()=>{
+   sky.loaded=true;if(bank.g.view)bank.g.view.dirty=true
+  },undefined,()=>console.warn('白堤石面改用实时阴影'));
+  sky.value.flipY=false;sky.value.anisotropy=4;
+ }
+ const sky=bank.stepSky;
+ mat.customProgramCacheKey=()=> 'baidi-seat-visibility-62';
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.benchSky={value:sky.value};
+  shader.uniforms.benchOn={get value(){return !!(sky.loaded&&bank.active?.plan.has(227)&&bank.key!=='item')}};
+  shader.vertexShader='varying vec2 landing;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    vec4 v62=vec4(transformed,1.);
+    #ifdef USE_INSTANCING
+     v62=instanceMatrix*v62;
+    #endif
+    vec3 p62=(modelMatrix*v62).xyz;
+    landing=(vec2(p62.x,-p62.z)-vec2(537.38,1563.44))/2.72;
+  `);
+  shader.fragmentShader='uniform sampler2D benchSky;uniform bool benchOn;varying vec2 landing;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
+   #include <aomap_fragment>
+   if(benchOn){
+    float visibility=texture2D(benchSky,landing).r;
+    reflectedLight.indirectDiffuse*=mix(.17,1.,visibility);
+    reflectedLight.indirectSpecular*=mix(.47,1.,visibility);
+   }
+  `);
+ };
+}
+
+// The cap shares its warm albedo with unrelated revetments. Keep the sunlit
+// face warm; cool the upper bed and use the actual small offsets between
+// stones to bring back tonal separation at grazing angles.
+function finishCoping(mat){
+ mat.bumpScale=.005;
+ mat.customProgramCacheKey=()=> 'baidi-coping-v2';
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 capStone;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   capStone=vec2(normal.y,position.y);
+  `);
+  shader.fragmentShader='varying vec2 capStone;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   float bed=smoothstep(.65,.98,capStone.x);
+   float lift=smoothstep(.592,.599,capStone.y);
+   float edge=smoothstep(.14,.72,capStone.x)*(1.-bed);
+   vec3 grain=mix(diffuseColor.rgb,vec3(.209,.197,.155),.23);
+   vec3 top=grain*vec3(.86,1.22,2.20)*mix(.82,1.16,lift);
+   vec3 face=diffuseColor.rgb*vec3(1.13,1.16,1.29);
+   diffuseColor.rgb=mix(face,top,bed)*(1.-.56*edge);
+  `);
+ };
 }
 function button(text,act){const b=document.createElement('button');b.textContent=text;b.type='button';b.addEventListener('click',act);return b}
 const partNames={
@@ -59,7 +167,7 @@ const partNames={
  ping_platform_deck:'平湖秋月 · 平台铺面',ping_platform_base:'平湖秋月 · 平台基座',ping_platform_base_wet:'平湖秋月 · 基座水线',ping_platform_rail_stone:'平湖秋月 · 平台石栏',ping_yushulou_plinth:'御书楼 · 台基',ping_yushulou_walls:'御书楼 · 墙身',ping_yushulou_columns:'御书楼 · 立柱',ping_yushulou_wood:'御书楼 · 木构',ping_yushulou_roof_lower:'御书楼 · 下檐',ping_yushulou_roof_upper:'御书楼 · 上檐',ping_yuebo_plinth:'月波亭 · 台基',ping_yuebo_frame:'月波亭 · 梁架',ping_yuebo_roof:'月波亭 · 屋顶',
  ping_beiting_plinth:'碑亭 · 台基',ping_beiting_frame:'碑亭 · 梁架',ping_beiting_roof:'碑亭 · 屋顶',ping_beiting_ridges:'碑亭 · 屋脊',ping_beiting_stele:'碑亭 · 石碑',ping_bridges_deck:'平湖秋月 · 桥面',ping_bridges_piers:'平湖秋月 · 桥墩',ping_bridges_steps:'平湖秋月 · 桥阶',ping_iron_rails:'平湖秋月 · 铁栏杆',ping_d16_yushulou_lattice:'御书楼 · 格扇',ping_d16_yushulou_eave:'御书楼 · 檐口'
 };
-function byName(n){return n.replace(/\b(?:ping|duan)_\w+/g,key=>partNames[key]||key).replace(/^willow /,'垂柳 ').replace(/_/g,' ').replace(/^12 /,'')}
+function byName(n){return n.replace(/\b(?:ping|duan)_\w+/g,key=>partNames[key]||key).replace(/^willow /,'垂柳 ').replace(/^peach /,'桃树 ').replace(/^camphor /,'香樟 ').replace(/^次林 /,'次生林 ').replace(/_/g,' ').replace(/^12 /,'')}
 function layerName(s){return s.replace(/^[0-9]+[a-z]*\s*/,'').split('|')[0].trim()}
 function repairTinyNormals(g,id){
  if(![48,49,50,51,52,54,227,346,364,419].includes(id))return;
@@ -91,6 +199,30 @@ function repairTinyNormals(g,id){
  return {normalized,derived,isolated};
 }
 function releaseGroup(ob){ob.traverse(q=>{if(q.isInstancedMesh)q.dispose()});ob.removeFromParent()}
+// Average sRGB colour of every baseColorTexture in guide/detail/tex, measured
+// offline from the local source files (~0.9 KB inline, no extra downloads).
+// While a texture is still in flight the shared Texture shows a 1×1 canvas of
+// this colour instead of three's empty (black) image, so a freshly opened item
+// reads as its own material rather than a dark blob. When the real file
+// arrives, TextureLoader overwrites image and bumps needsUpdate itself, so the
+// settled frame is identical to the previous behaviour.
+const TEX_AVG={'tex/d01a1cbadd402ca039a76d59.jpg':[0.318,0.294,0.259],'tex/12621c0ec24e4dd3c51a2598.jpg':[0.322,0.263,0.22],'tex/afb8a91d3f8d9a0916982850.jpg':[0.388,0.353,0.318],'tex/fe9013368539b5604602e64b.jpg':[0.459,0.42,0.365],'tex/764e43763490672a2067d3bd.jpg':[0.345,0.341,0.118],'tex/1c20c0ae8622ff673f6ed76a.jpg':[0.722,0.71,0.612],'tex/a7755e7e855630e7ef27c06a.jpg':[0.443,0.373,0.286],'tex/0ca5245ba70777d3e41ff456.jpg':[0.553,0.529,0.478],'tex/63ae5cd186197b40f18bc020.jpg':[0.239,0.098,0.039],'tex/9df48b66055588708d446e69.jpg':[0.302,0.31,0.306],'tex/b01a0d6ffaca341e5e8806ca.jpg':[0.482,0.412,0.345],'tex/95e1380566834aab220bd8ea.jpg':[0.518,0.463,0.408],'tex/40cea65d8aa4ee73a93b04af.jpg':[0.243,0.196,0.125],'tex/0c7e1d0a014d141dc5ba13b5.jpg':[0.553,0.467,0.373],'tex/ffebf85db82263791b5e2919.jpg':[0.446,0.392,0.289],'tex/c3ac853f224a9565177012db.jpg':[0.708,0.666,0.618],'tex/9e37f5330bd64a271e70e8f0.jpg':[0.467,0.393,0.316]};
+// Keep the average-colour canvas as the failure image: TextureLoader never
+// assigns image on error, so without this the mesh would stay black forever.
+function texFill(texture,uri){
+ if(texture.image&&texture.image.width>1)return;
+ const c=document.createElement('canvas');c.width=c.height=1;
+ const g=c.getContext('2d');
+ const v=TEX_AVG[uri];
+ g.fillStyle=v?'rgb('+v.map(x=>Math.round(x*255)).join(',')+')':'#fff';
+ g.fillRect(0,0,1,1);
+ texture.image=c;texture.needsUpdate=true;
+ TEX_PREFILL.add(texture)
+}
+// r160 uploads through immutable texStorage2D sized to the placeholder (1×1),
+// so the real image's later upload would overflow and fail silently. Free the
+// GPU object once the file arrives; the next frame re-allocates at full size.
+const TEX_PREFILL=new WeakSet();
 export class InteractiveLake{
  constructor(g){
   this.g=g;this.files=new Map();this.pending=new Map();this.textures=new Map();this.mats=new Map();this.ticket=0;this.active=null;this.mirror=null;
@@ -120,7 +252,8 @@ export class InteractiveLake{
   });
   $('entrance').onclick=e=>{if(e.target===$('entrance'))$('entrance').close()};
   $('still-inline').onclick=()=>$('show-still').click();
-  $('together').onclick=()=>this.enter(this.lastLens||'home');
+  this.inspect=new InspectPart(this,byName);
+  $('together').onclick=()=>this.inspect.back();
   $('models').onclick=()=>this.library();
   $('expand').onclick=()=>this.full(!document.body.classList.contains('fullmodel'));
   $('search').oninput=$('collection').onchange=()=>this.results();
@@ -130,10 +263,11 @@ export class InteractiveLake{
   $('lib-thumbs').onclick=()=>{this.setMode('thumbs');if($('library').open&&this.model)this.results()};
   $('lib-objects').onclick=()=>{this.setMode('objects');if($('library').open&&this.model)this.results()};
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&document.body.classList.contains('fullmodel')&&!document.querySelector('dialog[open]')){
+    if(!this.followCtl?.state&&e.key==='Escape'&&document.body.classList.contains('fullmodel')&&!document.querySelector('dialog[open]')){
       e.preventDefault();e.stopPropagation();this.full(false)
     }
   },true);
+  this.followCtl=new BridgeFollow(this);
  }
  full(flag){
   document.body.classList.toggle('fullmodel',flag);
@@ -151,9 +285,11 @@ export class InteractiveLake{
   }).catch(e=>{this.model=this.preparing=null;throw e});
   return this.preparing
  }
- material(q,desc){
+ material(q,desc,id){
   const name=q.extras.originalMaterial;
-  if(this.mats.has(name))return this.mats.get(name);
+  const coping=id===215,slat=id>=224&&id<=226,landing=id===223||id===262,
+        key=slat||landing?'seat:'+id+':'+name:coping?'baidi:'+name:name;
+  if(this.mats.has(key))return this.mats.get(key);
   const p=q.pbrMetallicRoughness;let color=new T.Color(...p.baseColorFactor.slice(0,3));
   const gain=this.model.gain[name];if(gain)color.multiply(new T.Color(...gain));
   const alpha=p.baseColorFactor[3];
@@ -162,8 +298,11 @@ export class InteractiveLake{
   if(p.baseColorTexture){
     const uri=desc.images[desc.textures[p.baseColorTexture.index].source].uri;
     if(!this.textures.has(uri)){
-     const texture=new T.TextureLoader().load('./detail/'+uri,()=>{if(this.textureError===uri)this.textureError=null;if(this.g.view)this.g.view.dirty=true},undefined,err=>{this.textureError=uri;console.warn('贴图无法加载',uri,err);this.textures.delete(uri);this.mats.delete(name)});
+     const texture=new T.TextureLoader().load('./detail/'+uri,()=>{if(TEX_PREFILL.has(texture))texture.dispose();if(this.textureError===uri)this.textureError=null;if(this.g.view)this.g.view.dirty=true},undefined,err=>{this.textureError=uri;console.warn('贴图无法加载',uri,err);this.textures.delete(uri);this.mats.delete(key);texFill(texture,uri)});
      texture.flipY=false;texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+     // 贴图晚于网格到达：先给同一张 Texture 填 1×1 均色 canvas，真图到达后
+     // TextureLoader 覆盖 image 并 needsUpdate，加载完成画面与原实现一致。
+     texFill(texture,uri);
      this.textures.set(uri,texture)
     }
     mat.map=this.textures.get(uri);
@@ -171,16 +310,26 @@ export class InteractiveLake{
   }
   if(/树叶|· 叶|林色|柳叶|冠色|春叶/.test(name)){
    mat.emissive=new T.Color(.006,.012,.004);
-   if(mat.map)mat.color.multiply(new T.Color(1.04,1.1,.79))
+   if(mat.map)mat.color.multiply(new T.Color(1.04,1.1,.79));
+   // Full-resolution foliage shares the canopy shading of the instanced groves:
+   // shaded far sides keep backlit crowns consistent.
+   canopyPatch(mat,{backlit:.2,sky:.46})
   }
-  this.mats.set(name,mat);return mat
+  bridgeStone(mat,()=>{if(this.g.view)this.g.view.dirty=true});
+  if(coping)finishCoping(mat);
+  if(slat)seatWood(mat,id);
+  if(landing)seatContact(mat,this);
+  this.mats.set(key,mat);return mat
  }
  async page(name){
    if(this.files.has(name))return this.files.get(name);
    if(!this.pending.has(name)){
     let p=fetchOne(name,'arrayBuffer').then(bytes=>{
       const page=unpack(bytes,this);
-      for(const [id,parts] of page)for(const [geometry] of parts)repairTinyNormals(geometry,id);
+      for(const [id,parts] of page){
+       for(const [geometry] of parts)repairTinyNormals(geometry,id);
+       if(id===75||id===133)dressTerrace(id,parts)
+      }
       this.files.set(name,page);return page
     }).finally(()=>this.pending.delete(name));
     this.pending.set(name,p)
@@ -192,10 +341,16 @@ export class InteractiveLake{
    for(const pieces of p.values())for(const [g] of pieces)g.dispose();this.files.delete(s)
   }
  }
+ syncCanvas(){
+  const v=this.g.view,c=v?.canvas;
+  if(!c||!v?.camera||!c.clientHeight)return;
+  // A single go() may hide and restore the dock before a ResizeObserver fires.
+  if(Math.abs(v.camera.aspect-c.clientWidth/c.clientHeight)>1e-6)v.resize()
+ }
  sync(){
   let g=this.g,show=g.mode==='three'&&g.spot&&g.route==null;
   $('walk-in').hidden=g.mode!=='three'||!!g.spot;
-  $('near').replaceChildren();$('lens-bar').hidden=!show;
+  $('near').replaceChildren();$('lens-bar').hidden=!show;this.syncCanvas();
   if(g.spot&&g.mode==='three'){
    const list=order[g.spot];$('lens').replaceChildren(...list.map(([key,title])=>new Option(title,key)));
    for(const [key,title] of list.slice(0,4)){
@@ -207,10 +362,38 @@ export class InteractiveLake{
   }
   if(show)this.enter('home')
  }
+ // At the two indoor camera markers, turn about the actual eye rather than
+ // orbiting the far wall. Dolly distance controls the lens, including pinch.
+ startLook(v,eye,target){
+  const c=v.controls,cam=v.camera,d0=eye.distanceTo(target);
+  const keys=['enablePan','enableDamping','minDistance','maxDistance','minPolarAngle','maxPolarAngle','rotateSpeed'];
+  const prev=Object.fromEntries(keys.map(k=>[k,c[k]])),zoom=cam.zoom;
+  const fix=new T.Vector3();
+  const lock=()=>{
+   const d=cam.position.distanceTo(c.target);
+   fix.subVectors(eye,cam.position);c.target.add(fix);cam.position.copy(eye);
+   const next=zoom*d0/Math.max(d0/4,d);
+   if(Math.abs(next-cam.zoom)>1e-7){cam.zoom=next;cam.updateProjectionMatrix()}
+   cam.updateMatrixWorld()
+  };
+  // Clear inertia from a previous exterior orbit before binding the new eye.
+  c.enableDamping=false;c.update();cam.position.copy(eye);c.target.copy(target);
+  Object.assign(c,{enablePan:false,minDistance:d0/4,maxDistance:d0*1.14,minPolarAngle:.065,maxPolarAngle:Math.PI-.065,rotateSpeed:mobile()?.47:.65});
+  c.addEventListener('change',lock);c.update();lock();
+  this.stopLook=()=>{
+   c.removeEventListener('change',lock);
+   Object.assign(c,prev);cam.zoom=zoom;cam.updateProjectionMatrix();this.stopLook=null
+  }
+ }
  restore(){
+  this.stopLook?.();
   const state=this.active;if(!state)return;
   for(let [m,flag] of state.old)m.visible=flag;
-  releaseGroup(state.root);
+  if(state.dusk)duskGround(false);
+  if(state.dawn){
+   dawnAir(state.root,false);dawnAir(state.v.glb,false);
+  }
+  state.clock?.dispose();state.hall?.dispose();releaseGroup(state.root);
   const v=state.v;
   if(this.mirror){this.mirror.dispose();this.mirror=null}
   v.scene.background=state.bg;v.scene.fog=state.fog;
@@ -219,25 +402,27 @@ export class InteractiveLake{
   v.renderer.shadowMap.enabled=false;v.dirty=true;this.active=null
  }
  clear(){
-  ++this.ticket;this.restore();this.trim();
+  this.inspect.reset();
+  ++this.ticket;this.followCtl?.stop(false);this.ready=false;this.followCtl?.syncVis();this.restore();this.trim();
   document.body.classList.remove('solo');
   this.size=0;this.lastLens=null;
   $('show-still').textContent='看渲染';
   const v=this.g.view;if(v?.camera){if(this.originalFar)v.camera.far=this.originalFar;v.camera.near=2;v.camera.fov=46;v.camera.updateProjectionMatrix();v.controls.minDistance=42;v.controls.maxDistance=Math.max(9000,v.radius*3.4);v.controls.maxPolarAngle=1.42;v.dirty=true}
   if(document.body.classList.contains('fullmodel'))this.full(false);
-  $('lens-bar').hidden=true;this.key=null;this.ready=false
+  $('lens-bar').hidden=true;this.syncCanvas();this.key=null;this.ready=false
  }
  applyLens(){
   let v=this.g.view;if(!v?.camera||!this.model||!this.key)return;
   const c=this.model.cameras[this.key];
-  v.camera.fov=c?Math.min(86,2*Math.atan(Math.tan(c[2]*Math.PI/360)/Math.max(.72,v.camera.aspect))*180/Math.PI):46;
+  v.camera.fov=c?Math.min(86,2*Math.atan(Math.tan(c[2]*Math.PI/360)/fieldAspect(v.camera.aspect))*180/Math.PI):46;
   if(this.key==='F5')v.camera.fov=mobile()?38:23;
-  if(this.key==='F6')v.camera.fov=mobile()?46:27;
+  // Keep the tip of the reflected pagoda above the navigation on short displays.
+  if(this.key==='F6')v.camera.fov=mobile()?46:Math.max(38,Math.min(44,38+(760-v.canvas.clientHeight)/80));
   if(this.key==='F7')v.camera.fov=Math.max(v.camera.fov,mobile()?73:57);
   if(this.key==='item')this.fitSingle();
   v.camera.updateProjectionMatrix();v.dirty=true
  }
- hasStill(key){return ['G1','G2','G3','G4','258','455','560','100','760','1100','1330','390','948','A3','A5','B5','C6','D3','E3','E7','F2','F7'].includes(key)}
+ hasStill(key){return ['G1','G2','G3','G4','258','455','560','100','760','1100','1330','390','948','A2','A3','A5','B5','C6','D3','E3','E7','F2','F7'].includes(key)}
  remember(key){
    const {spot,route}=this.g;
    const url=spot?'#'+spot+(route!=null?'/route'+(route+1):key&&key!=='home'?'/'+key:''):'';
@@ -258,23 +443,27 @@ export class InteractiveLake{
  }
  async enter(key,item=null,instance=0,wide=false){
   const g=this.g,v=g.view;if(!v?.camera||g.mode!=='three'||!g.spot||g.route!=null)return;
+  this.stopLook?.();this.followCtl?.stop(false);
+  this.inspect.enter(item);
   let serial=++this.ticket;this.ready=false;this.key=key;
+  this.g4anchor=null;
   $('lens-bar').hidden=false;$('load-state').textContent='正在载入精细模型…';
   for(let b of $('near').children)b.setAttribute('aria-pressed',String(b.dataset.cam===key));
   $('lens').querySelector('option[value="item"]')?.remove();
   if(item){const op=new Option('单件展示','item');op.disabled=true;$('lens').add(op,0)}
   $('lens').value=key;
   $('still-inline').hidden=!this.hasStill(key);
+  this.followCtl?.syncVis();
   if(!item)this.lastLens=key;
-  document.body.classList.toggle('solo',!!item);
-  const local=item&&closeups[item[0]];
+  document.body.classList.toggle('solo',!!item);this.syncCanvas();
+  const local=item&&(this.inspect.bookmark?.detail||closeups[item[0]]);
   const switcher=$('part-size');
   switcher.hidden=!local;
   switcher.textContent=wide?'局部':'全件';
   switcher.setAttribute('aria-label',wide?'放大局部细节':'查看完整构件');
   switcher.onclick=local?()=>this.enter('item',item,instance,!wide):null;
   $('show-still').textContent=!item&&this.hasStill(key)?'同机位渲染':'看渲染';
-  this.remember(item?'mesh-'+item[1]:key);
+  this.remember(item?'mesh-'+item[1]+(instance?'-'+instance:''):key);
   try{
    await this.init();
    if(serial!==this.ticket)return;
@@ -307,22 +496,34 @@ export class InteractiveLake{
     // move F6 lakeward. Both look at the tower in the same coordinates.
     if(key==='F5'){a.y+=39;b.set(482.67,48,1232)}
     if(key==='F6'){a.add(new T.Vector3(-432,1,-408));b.set(482.67,41,1232)}
+    // weblook/review.md: the recorded G4 locator puts the full-height column
+    // dead centre of the side-window joinery. Slide rig and aim point together
+    // along the horizontal screen-right axis by real metres so the column
+    // clears the middle. View direction, free orbit, hash restore, every other
+    // camera and the recorded anchor (kept for the near fill light) untouched.
+    if(key==='G4'){
+     this.g4anchor=a.clone();
+     const side=new T.Vector3(-c[1][2],0,c[1][0]).normalize();
+     a.addScaledVector(side,G4_SIDE);b.addScaledVector(side,G4_SIDE)
+    }
     v.tween=null;v.camera.position.copy(a);v.controls.target.copy(b)
    }
    const plan=this.plan(focus,key,a,b,item,instance),keep=new Set([...plan].map(([id])=>d.src[id].file));
    this.restore();this.trim(keep);
+   if(key==='G1'||key==='G2')this.startLook(v,a,b);
    const names=new Set(),node=new T.Group(),wait=Array.from(keep);
    const skip=new Set([...plan.values()].flat());
-   const trees=item?new T.Group():grove(d,this.transforms,skip,a,b);
-   const hills=item?new T.Group():forest(d,this.transforms,skip,a,b);
-   node.name='R47 · 三维实景层';
+   const localWood=!item&&(key==='B5'||key==='390')?{key,material:this.material.bind(this)}:null;
+   const trees=item?new T.Group():grove(d,this.transforms,skip,a,b,this.g.spot==='lei',localWood);
+   const hills=item?new T.Group():forest(d,this.transforms,skip,a,b,this.g.spot==='lei');
+   node.name=d.revision+' · 三维实景层';
    let done=0;
    const step=async()=>{while(wait.length&&serial===this.ticket){
     const pageName=wait.shift();await this.page(pageName);
     if(serial!==this.ticket)return;
     $('load-state').textContent='精细模型　'+(++done)+' / '+keep.size
    }};
-   const [ridge,plants]=await Promise.all([hills,trees,step(),step(),step()]);
+   const [ridge,plants,probes]=await Promise.all([hills,trees,key.startsWith('G')&&v.renderer.capabilities.isWebGL2?hallData():null,step(),step(),step()]);
    if(serial!==this.ticket){releaseGroup(ridge);releaseGroup(plants);return}
    node.add(plants,ridge);
    if(serial!==this.ticket)return;
@@ -337,7 +538,7 @@ export class InteractiveLake{
       o=new T.InstancedMesh(geom,mat,indices.length);
       indices.forEach((idx,j)=>o.setMatrixAt(j,M.fromArray(this.transforms,idx*16)));o.computeBoundingSphere()
      }
-     o.castShadow=!mat.transparent;o.receiveShadow=true;o.name=rec.n;o.userData.original=id;
+     o.castShadow=!mat.transparent;o.receiveShadow=true;o.name=rec.n;o.userData.original=id;o.userData.placements=indices;
      node.add(o)
     }
     for(const j of this.planNames.get(id))names.add(d.names[j]);
@@ -352,12 +553,27 @@ export class InteractiveLake{
     if(names.has(n)||n==='同位树冠'||n.startsWith('南阶 · 植')||row&&[39,41,43].includes(row[2]))hide(m);
     if(m.isInstancedMesh && m.name.startsWith('同位实例 '))hide(m)
    });
+   if(!item&&plan.has(2)){
+    if(water)hide(water);
+    water=node.children.find(m=>m.userData.original===2);
+    water.castShadow=false;water.receiveShadow=false;
+   }
    v.scene.add(node);node.updateMatrixWorld(true);
    this.active={v,root:node,old,placed,total,plan,names,bg:v.scene.background,fog:v.scene.fog};
+   if(probes)this.active.hall=new Hall(v,node,probes,key);
    this.light(v,a,b,key,water);
+   this.active.dawn=!item&&(this.g.spot==='duan'||this.g.spot==='ping');
+   this.active.dusk=!item&&this.g.spot==='lei';
+   if(this.active.dusk)duskGround(true,node,v.glb);
+   if(this.active.dawn){
+    dawnAir(node,true);dawnAir(v.glb,true);
+   }
+   if(!item&&plan.has(2)&&this.mirror&&waveRegion(key)){
+    this.active.clock=new LakeTime(v,this.mirror,waveRegion(key),node);
+   }
    if(item){v.scene.background=new T.Color(0xe4dfd3);v.scene.fog=null}
-   this.trim(keep);this.ready=true;v.dirty=true;
-   $('load-state').textContent=item?((local&&!wide?'局部 · ':'')+byName(d.names[item[1]])):'精细三维　·　拖动旋转，缩放看细部';
+   this.trim(keep);this.ready=true;this.followCtl?.syncVis();v.dirty=true;
+   $('load-state').textContent=item?((local&&!wide?'局部 · ':'')+byName(d.names[item[1]])):lookHint(this.stopLook);
    $('load-state').title=placed+' 次放置，'+total.toLocaleString()+' 个三角面';
    this.lastError=null
   }catch(err){if(serial===this.ticket){this.lastError=String(err);console.error(err);$('load-state').textContent='精细模型未载入，点机位重试';this.restore()}}
@@ -371,18 +587,46 @@ export class InteractiveLake{
    }
   };
   if(item){add(item,instance);return out}
-  const primary=layers[spot],near=[];
+  const primary=layers[spot],near=[];let extra=0;
+  const bridgeWater=spot==='duan',movingLake=bridgeWater||!!waveRegion(key);
   const internal=key.startsWith('G')||key==='C6';
   for(const row of d.items){
     const [id,j,col,at,n,x,y,z]=row,u=d.src[id],group=d.groups[col],name=d.names[j];
+    // These detached roof, window and sill meshes are over 270 metres away,
+    // outside the radius used for small details, but visible across the water.
+    if((spot==='duan'||spot==='boat'||spot==='ping')&&group.startsWith('02b ')){add(row);continue}
+    // The first layer of trees on the Beishan Road slope is backlit in A2.
+    if(bridgeWater&&n===1&&id>=5&&id<=10&&(
+      Math.hypot(x-542,z+1926)<16||
+      Math.hypot(x-484,z+1832)<19||
+      Math.hypot(x-555,z+1862)<17||
+      Math.hypot(x-606,z+1884)<14)){add(row);extra+=u.t;continue}
+    if(movingLake&&id===2){add(row);continue}
     if(primary.includes(u.layer)&&!(spot==='boat'&&u.layer==='03'&&!name.startsWith('白堤'))){
      add(row);continue
     }
     if((key==='F5'||key==='F6')&&id===0){add(row);continue}
     if(id===1||id===3||id===4||group.startsWith('02m ')||group.startsWith('02g ')){add(row);continue}
     if(spot==='su'&&(id===33||((key==='E5'||key==='E6'||key==='E3')&&(id===0||id>=431&&id<=445)))){add(row);continue}
+    if(spot==='boat'&&name.startsWith('白堤 · 凳缘')){add(row);continue}
+    if(spot==='boat'&&((key==='B5'&&['peach · 231','peach · 229'].includes(name))||(key==='455'&&['peach · 225','peach · 223'].includes(name)))){add(row);continue}
     if(spot==='boat'&&((id>=211&&id<=229)||(id>=289&&id<=291))){add(row);continue}
+    // Root plates, bark, fallen leaves and ground-cover reuse the same mesh pages
+    // as the benches. Select individual tufts by distance to the camera.
+    if(spot==='boat'&&id>=230&&id<=241){
+      const reach=mobile()?5.65:7.85;
+      for(let k=0;k<n;k++){
+        M.fromArray(this.transforms,16*(at+k));
+        C.fromArray(u.c).applyMatrix4(M);
+        if(C.distanceTo(cam)<reach+(n===1?u.r:0))add(row,k);
+      }
+      continue
+    }
     if(u.layer==='land'||u.layer==='03')continue;
+    // R47 ray tests identify the original trees framing the gate and window.
+    // Reserve the visible full meshes before filling remaining space by distance.
+    if(spot==='ping'&&((['G1','G3','C6'].includes(key)&&[177,164,160,167,170].includes(id))||(key==='G2'&&id===157))){add(row);continue}
+    if(spot==='ping'&&internal&&name==='camphor · 292'){add(row);continue}
     if(spot==='ping'&&[178,179,180,181,182].includes(id)){add(row);continue}
     if(spot==='ping'&&internal&&(group.startsWith('02n')||name.startsWith('孤山路 · '))){add(row);continue}
     if(spot==='ping'&&!internal&&[157,158].includes(id)){add(row);continue}
@@ -403,7 +647,7 @@ export class InteractiveLake{
     near.push([dist,row,0])
   }
   near.sort((a,b)=>a[0]-b[0]);
-  const limit=spot==='boat'?triangles+450000:spot==='ping'?Math.max(triangles+360000,2250000):spot==='lei'?1760000:2140000;
+  const limit=spot==='boat'?triangles+450000:spot==='ping'?Math.max(triangles+360000,2250000):spot==='lei'?1760000:2140000+extra+(movingLake?d.src[2].t:0);
   const files=new Set([...out.keys()].map(i=>d.src[i].file));
   let sum=0;
   for(const [distance,row,k] of near){
@@ -411,20 +655,41 @@ export class InteractiveLake{
    if(u.t+triangles>limit||unseen&&sum+d.files[u.file][0]>53000000)continue;
    add(row,k);if(unseen){files.add(u.file);sum+=d.files[u.file][0]}
   }
+  // The waterline continues past the general distance cutoff. Reuse the existing
+  // 05-0.glb instances after budgeting so no nearer foliage is displaced.
+  if(spot==='boat'&&['390','455','B4'].includes(key)){
+    const rocks=key==='390'?
+      ['湿石.182','湿石.191','湿石.190','湿石.205','湿石.173','湿石.162','湿石.158','湿石.152','湿石.144','湿石.123']:
+      ['湿石.150','湿石.197','湿石.113','湿石.170','湿石.156','湿石.120','湿石.116','湿石.198','湿石.179','湿石.153','湿石.199','湿石.196'];
+    for(const name of rocks){
+      const row=this.items.get(this.nameToIndex.get(name));
+      if(row&&d.src[row[0]].file==='05-0.glb')add(row);
+    }
+  }
   return out
  }
  light(v,a,b,key,water){
   const state=this.active;let interior=key.startsWith('G');
   v.scene.background=new T.Color(0xb1c7d6);
-  v.scene.fog=new T.FogExp2(0xbccdd0,interior?.0021:.00072);
+  v.scene.fog=new T.FogExp2(0xbccdd0,state.hall?.000412:interior?.0021:state.plan.has(54)&&key!=='item'?.00144:.00072);
   const sun=v.scene.children.find(o=>o.isDirectionalLight);
   const lit=this.g.spot,edge=key==='item';
-  if(!edge)state.root.add(skylight(lit));
+  if(!edge)state.root.add(skylight(lit,v));
+  // Low sun. Approximate the broad sky reflected from the lake and south terraces.
+  // Keep it in world space for the whole exterior. Removed with the local scene.
+  if(!edge&&!interior&&(lit==='ping'||lit==='lei')){
+   const lake=lit==='ping';
+   const bounce=new T.HemisphereLight(0xcaddf5,0x766e62,lake?1.2:.46);
+   bounce.position.set(.02,-.35,1).normalize();
+   state.root.add(bounce);
+  }
   state.lamps=new Map();
   for(const lamp of v.scene.children)if((lamp.isHemisphereLight||lamp.isDirectionalLight)&&lamp!==sun){
    state.lamps.set(lamp,lamp.intensity);
-   lamp.intensity=lamp.isHemisphereLight?(interior?.46:lit==='san'?1.5:edge?1.34:1.04):interior?.13:.38
+   lamp.intensity=lamp.isHemisphereLight?(state.hall?.72:interior?.46:lit==='san'?1.5:edge?1.34:1.04):interior?.13:.38
   }
+  // Foliage shades against the same world sun the scene uses, for every view.
+  setCanopySun(new T.Vector3(...(edge?[1,.88,.56]:solarDirection(lit))));
   if(sun){
    state.sun=sun;state.sunPos=sun.position.clone();state.oldT=sun.target;state.intensity=sun.intensity;
    let center=b.clone();
@@ -432,40 +697,52 @@ export class InteractiveLake{
    let pivot=new T.Object3D();pivot.position.copy(center);state.root.add(pivot);
    sun.target=pivot;
    const extent=key==='item'?Math.max(.04,this.size*1.15):interior?15:this.g.spot==='lei'?90:Math.min(72,Math.max(18,b.distanceTo(a)*.61));
-   const sunDir=edge?[1,.88,.56]:lit==='san'?[-.23,.92,-1]:lit==='lei'?[.86,.71,.91]:lit==='ping'?[.56,.82,1]:lit==='su'?[-.4,.65,1]:[1,.88,.37];
+   // Morning sun from Blender world azimuth 76.37, elevation 5.85. Three uses X east, Y up and -Z north.
+   const sunDir=edge?[1,.88,.56]:solarDirection(lit);
    sun.position.copy(center).add(new T.Vector3(...sunDir).normalize().multiplyScalar(3.2*extent));
-   sun.intensity=interior?1.65:lit==='san'&&!edge?3.15:lit==='lei'?2.75:2.48;sun.castShadow=true;
+   sun.intensity=state.hall?2.32:interior?1.65:lit==='san'&&!edge?3.15:lit==='lei'?2.75:2.48;sun.castShadow=true;
    Object.assign(sun.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:Math.min(.1,extent*.1),far:extent*8});
    sun.shadow.camera.updateProjectionMatrix();
-   sun.shadow.mapSize.setScalar(mobile()?1024:2048);sun.shadow.normalBias=extent*.00028;sun.shadow.bias=-.00017;
+   sun.shadow.mapSize.setScalar(mobile()?1024:2048);// At the bridge the nearly grazing sun skips columns on 1024 px shadow maps.
+   const bridge=state.plan.has(54)&&!edge,halfRes=bridge&&mobile();
+   sun.shadow.normalBias=extent*(halfRes?.00102:bridge?.00039:.00028);
+   sun.shadow.bias=halfRes?-.00039:bridge?-.00021:-.00017;
    v.renderer.shadowMap.enabled=true;v.renderer.shadowMap.type=T.PCFSoftShadowMap;
    v.renderer.shadowMap.autoUpdate=false;v.renderer.shadowMap.needsUpdate=true;
   }
   if(interior){
    if(key==='G4'){
     const glow=new T.PointLight(0xffe7c6,15,7.5,1.8);
-    glow.position.copy(a).add(new T.Vector3(.18,.76,.55));state.root.add(glow)
+    glow.position.copy(this.g4anchor||a).add(new T.Vector3(.18,.76,.55));state.root.add(glow)
     const windowLight=new T.DirectionalLight(0xffe6c7,1.22);windowLight.position.set(.87,.1,.72);state.root.add(windowLight)
    }
    const lamp=new T.PointLight(0xffd7a8,.92,7,2);
    if(key==='G1'||key==='G3'){
-    const skyBounce=new T.PointLight(0xe1efff,32,8.85,1.8);
-    skyBounce.position.copy(a).addScaledVector(b.clone().sub(a).normalize(),14.8);skyBounce.position.y=5.8;
+    const skyBounce=new T.PointLight(0xc9deff,state.hall?38:32,8.85,1.8);
+    if(state.hall)skyBounce.position.set(-27.68,5.35,-881.62);
+    else {skyBounce.position.copy(a).addScaledVector(b.clone().sub(a).normalize(),14.8);skyBounce.position.y=5.8}
     state.root.add(skyBounce)
    }
    lamp.position.set(-22.2,4.2,-875.45);state.root.add(lamp)
+   if(state.hall){
+    // Positions and directions retained from the two packed exhibition lights.
+    for(const [position,dir,power,cone] of [[[-22.359577,4.15,-872.666443],[-.66013,-.47581,-.58124],5.11,.4974],[[-19.552,4.15,-875.107],[-.55935,-.32175,-.76394],7.78,.4014]]){
+      const l=new T.SpotLight(0xffe2c5,power,7.5,cone,.802,2);
+      l.position.set(...position);l.target.position.copy(l.position).add(new T.Vector3(...dir));state.root.add(l,l.target)
+    }
+   }
   }
   if(lit==='san'&&!edge){
    const bounce=new T.DirectionalLight(0xbacdd1,.34);
    bounce.position.set(-.57,-.46,-1);state.root.add(bounce)
   }
   if(key==='258'||key==='100'||key==='A5'){
-   const under=new T.DirectionalLight(0xb1d9dc,.64);
+   const under=new T.DirectionalLight(0xbbd5d7,.42);
    under.position.set(.96,-1,.17);state.root.add(under)
   }
-  if(water&&water.visible&&key!=='item')this.mirror=new LakeReflection(v,water);
+  if(water&&water.visible&&key!=='item')this.mirror=new LakeReflection(v,water,key==='G2');
  }
- before(v){if(this.active&&this.active.v===v)this.mirror?.update()}
+ before(v){if(this.active&&this.active.v===v){this.active.hall?.update(this.mirror?.surface);this.mirror?.update()}}
  async library(all=false){
   await this.init();$('search').value='';
   this.setMode('thumbs');
@@ -490,7 +767,7 @@ export class InteractiveLake{
   const c=item[2],spot=[4,5,6,11,12,33,37,38,47].includes(c)?'ping':[14,17,29,35,36].includes(c)?'san':[16,18,24,25,28,39,43,45].includes(c)?'su':[15,20,21,22,23,27,30,41].includes(c)?'lei':[3,7,8,9,10,13].includes(c)?'duan':this.g.spot||'ping';
   const large=document.body.classList.contains('fullmodel');
   if(this.g.spot!==spot||this.g.route!=null)this.g.go(spot);
-  if(large||mobile())this.full(true);
+  this.inspect.reset();if(large||mobile())this.full(true);
   this.enter('item',item)
  }
  objects(rows){
@@ -527,7 +804,7 @@ export class InteractiveLake{
     entry.className='thumb-card';entry.title=byName(d.names[row[1]]);
     entry.dataset.mesh=String(id);const fig=document.createElement('span');fig.className='thumb-fig';
     const img=document.createElement('img');
-    img.src='./detail/thumbs/'+id+'.webp';img.alt='';img.loading='lazy';img.decoding='async';img.width=240;img.height=180;
+    img.src='./detail/thumbs/'+id+'.webp?v=0.1.1';img.alt='';img.loading='lazy';img.decoding='async';img.width=240;img.height=180;
     img.onerror=()=>{img.remove();entry.classList.add('no-thumb')};
     fig.append(img);
     const label=document.createElement('span');label.className='thumb-name';label.textContent=byName(d.names[row[1]]).replace(/^12 /,'');

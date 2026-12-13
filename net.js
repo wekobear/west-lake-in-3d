@@ -1,7 +1,7 @@
 // GitHub Pages stores the lossless gzip stream as .pack so that the host
 // does not try to interpret it based on a .gz extension.
 export async function binary(path, progress) {
-  const url=path+'.pack';
+  const url=path+'.pack?v=0.1.1';
   const res=await fetch(url);
   if (!res.ok || !res.body) throw new Error('无法读取资源 '+url+' ('+res.status+')');
   let stream=res.body;

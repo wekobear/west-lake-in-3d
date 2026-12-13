@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light">
 <title>西湖入画 · 湖山志</title>
 <meta name="description" content="西湖五景三维导览 · 地理示意，非实时导航">
-<link rel="stylesheet" href="./styles.css">
-<link rel="stylesheet" href="./detail.css">
+<link rel="stylesheet" href="./styles.css?v=0.1.1">
+<link rel="stylesheet" href="./detail.css?v=0.1.1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a63a2b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f6f1e5' font-family='Songti SC,serif'%3E湖%3C/text%3E%3C/svg%3E">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -28,10 +28,20 @@
 
   <!-- 三维画布层 -->
   <div id="stage">
-    <canvas id="gl" aria-label="西湖三维示意图"></canvas>
+    <canvas id="gl" tabindex="0" aria-label="西湖三维示意图。进入景点后点击构件，或按回车选择画面中央的构件。拖动旋转，双指缩放。"></canvas>
+    <i id="part-dot" hidden aria-hidden="true"></i>
+    <div id="part-pop" hidden role="group" aria-label="查看选中的模型">
+      <button type="button" id="part-view"><span id="part-label"></span><b>单独看</b></button>
+      <button id="part-hide" type="button" aria-label="取消选中">×</button>
+    </div>
     <div id="labels"></div>
     <div id="lens-bar" hidden>
-      <div id="load-state" role="status" aria-live="polite"></div>
+      <div class="lens-status">
+        <div id="load-state" role="status" aria-live="polite"></div>
+        <button type="button" id="bridge-play" hidden title="断桥晨光与水波 · 12 秒">播放水波</button>
+        <button type="button" id="bridge-follow" hidden aria-pressed="false" title="跟随母版轨迹跟拍 · 12 秒">跟拍</button>
+        <button type="button" id="follow-exit" hidden title="结束跟拍，回到自由视角">退出跟拍</button>
+      </div>
       <div class="lens-row">
         <button id="together">回到整景</button>
         <button id="part-size" hidden>全件</button>
@@ -56,7 +66,7 @@
       <h1 class="brand-title">西湖入画</h1>
       <span class="seal seal-sm" aria-hidden="true">志</span>
     </div>
-    <p class="brand-sub">湖山志 · 五景导览 <span class="ver">v0.1.0</span></p>
+    <p class="brand-sub">湖山志 · 五景导览 <span class="ver">v0.1.1</span></p>
   </header>
 
   <!-- 右上视图控件 -->
@@ -82,27 +92,29 @@
   <aside id="panel" hidden aria-label="景点介绍">
     <button id="panel-close" class="panel-x" aria-label="收起介绍">×</button>
     <div id="panel-body">
+      <div class="panel-intro">
       <div class="panel-head"><h2 id="p-name"></h2>
       <button id="show-still" aria-haspopup="dialog">看渲染</button>
       <button id="to-routes">游线 ↓</button></div>
       <div id="near" aria-label="进入精细模型"></div>
-      <section class="p-sec"><h3>史实</h3><p id="p-history"></p></section>
+      <section class="p-sec history"><h3>史实</h3><button id="to-sources" aria-controls="p-sources">查阅来源 ↓</button><p id="p-history"></p></section>
       <section class="p-sec p-legend"><h3>传说</h3><p id="p-legend"></p></section>
-      <section class="p-sec"><h3>来源</h3><ul id="p-sources"></ul></section>
+      </div>
+      <section class="p-sec sources"><h3 tabindex="-1">来源</h3><ul id="p-sources"></ul></section>
       <section class="p-sec"><h3>游线 <span id="p-mode-legend" class="mode-legend"></span></h3><div id="p-routes"></div><p class="guide-note">线宽与高度仅用于标示路线。请按现场指引通行，入口、船班和开放状态待核。</p></section>
     </div>
   </aside>
 
   <dialog id="entrance" aria-labelledby="entrance-title">
     <form method="dialog"><h2 id="entrance-title">近看西湖</h2><button aria-label="关闭精细模型">关闭 ×</button></form>
-    <div id="gallery"><button type="button" data-view="duan/258"><img src="./frames/258.jpg" alt="" loading="lazy"><span>断桥<small>贴水看桥拱</small></span></button>
-<button type="button" data-view="duan/455"><img src="./frames/455.jpg" alt="" loading="lazy"><span>白堤<small>岸边系舟</small></span></button>
-<button type="button" data-view="ping/560"><img src="./frames/560.jpg" alt="" loading="lazy"><span>平湖秋月<small>临湖立面</small></span></button>
-<button type="button" data-view="ping/G1"><img src="./frames/G1.jpg" alt="" loading="lazy"><span>御书楼<small>走进月门</small></span></button>
-<button type="button" data-view="ping/G2"><img src="./frames/G2.jpg" alt="" loading="lazy"><span>御书楼<small>临窗望湖</small></span></button>
-<button type="button" data-view="san/760"><img src="./frames/760.jpg" alt="" loading="lazy"><span>三潭印月<small>石塔近观</small></span></button>
-<button type="button" data-view="su/1100"><img src="./frames/1100.jpg" alt="" loading="lazy"><span>苏堤<small>映波桥影</small></span></button>
-<button type="button" data-view="lei/F7"><img src="./frames/F7.jpg" alt="" loading="lazy"><span>雷峰塔<small>南阶仰望</small></span></button>
+    <div id="gallery"><button type="button" data-view="duan/258"><img src="./frames/258.jpg?v=0.1.1" alt="" loading="lazy"><span>断桥<small>贴水看桥拱</small></span></button>
+<button type="button" data-view="duan/455"><img src="./frames/455.jpg?v=0.1.1" alt="" loading="lazy"><span>白堤<small>岸边系舟</small></span></button>
+<button type="button" data-view="ping/560"><img src="./frames/560.jpg?v=0.1.1" alt="" loading="lazy"><span>平湖秋月<small>临湖立面</small></span></button>
+<button type="button" data-view="ping/G1"><img src="./frames/G1.jpg?v=0.1.1" alt="" loading="lazy"><span>御书楼<small>走进月门</small></span></button>
+<button type="button" data-view="ping/G2"><img src="./frames/G2.jpg?v=0.1.1" alt="" loading="lazy"><span>御书楼<small>临窗望湖</small></span></button>
+<button type="button" data-view="san/760"><img src="./frames/760.jpg?v=0.1.1" alt="" loading="lazy"><span>三潭印月<small>石塔近观</small></span></button>
+<button type="button" data-view="su/1100"><img src="./frames/1100.jpg?v=0.1.1" alt="" loading="lazy"><span>苏堤<small>映波桥影</small></span></button>
+<button type="button" data-view="lei/F7"><img src="./frames/F7.jpg?v=0.1.1" alt="" loading="lazy"><span>雷峰塔<small>南阶仰望</small></span></button>
 </div>
     <div class="gallery-foot"><p>点图进入三维，可拖动和缩放。</p><select id="quick-lens" aria-label="直接前往任一三维机位"><option value="" disabled selected>全部机位</option></select><button id="all-models">全部构件 →</button></div>
   </dialog>
@@ -129,6 +141,6 @@
   </footer>
 
   <div id="toast" role="status" hidden></div>
-  <script type="module" src="./app.js?v=0.1.0"></script>
+  <script type="module" src="./app.js?v=0.1.1"></script>
 </body>
 </html>

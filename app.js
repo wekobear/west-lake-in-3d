@@ -1,18 +1,18 @@
-import {binary} from './net.js';
+import {binary} from './net.js?v=0.1.1';
+import {basinLayer} from './basin.js?v=0.1.1';
 /*!
- * 西湖入画 · 湖山志 v0.1.0
+ * 西湖入画 · 湖山志 v0.1.1
  * 三维导览（Three.js 本地依赖）+ 静态 SVG 底图回退，共用同一份 data.json / facts.json。
  * 坐标：data.json 为 Blender 米（东 X 北 Y 天 Z，原点 WGS84 120.14,30.245），
  * GLB 已按 Three 轴向导出 [x, z, -y]，本页不再改轴，仅做同构变换 toThree()。
  */
-import {mountCinema} from './cinema.js';
-import {InteractiveLake} from './detail.js';
-import {batchGuide} from './batch.js';
+import {mountCinema} from './cinema.js?v=0.1.1';
+import {InteractiveLake} from './detail.js?v=0.1.1';
+import {batchGuide} from './batch.js?v=0.1.1';
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const VERSION = 'v0.1.0';
 const SPOT_IDS = ['duan', 'ping', 'su', 'san', 'lei'];
 const SPOT_FALLBACK_NAMES = {
   duan: '断桥残雪', ping: '平湖秋月', su: '苏堤春晓', san: '三潭印月', lei: '雷峰夕照',
@@ -22,6 +22,14 @@ function routeLeg(route) {
   const transfer=route?.mode==='boat' ? stops.indexOf('小瀛洲') : -1;
   if(transfer>0) return {line:[...stops.slice(0,transfer),'小瀛洲泊位（示意）'],island:stops.slice(transfer+1)};
   return {line:stops,island:[]};
+}
+// 地图可能只覆盖部分游程，路线卡仍保留完整的停留点。
+function mapEndpoints(route) {
+  const {line} = routeLeg(route);
+  return {
+    start: route?.mapStart || line[0] || '起点',
+    end: route?.mapEnd || line[line.length - 1]?.replace('（示意）', '') || '终点',
+  };
 }
 function routeDescription(route) {
   const {line,island}=routeLeg(route);
@@ -113,12 +121,23 @@ class Guide {
       const im=still.querySelector('img');
       const k=this.assets.key,matched=this.assets.hasStill(k);
       if(matched)$('#still-name').textContent=n+'　'+$('#lens').selectedOptions[0].textContent+' · 原始机位';
-      im.alt=$('#still-name').textContent+'三维试拍'; im.src='./frames/'+(matched?k:this.spot)+'.png';
+      const edition=matched&&['B5','390'].includes(k)?'R62':matched&&['100','258','A2','A3','A5','455','560'].includes(k)?'R61':matched&&['G1','G2','G3','G4'].includes(k)?'R55':'R47';
+      $('#still-name').textContent+=' · '+edition+' 试拍';
+      im.alt=$('#still-name').textContent+'三维试拍'; im.src='./frames/'+(matched?k:this.spot)+'.png?v=0.1.1';
       still.showModal();
     });
     still.addEventListener('click',e=>{if(e.target===still)still.close()});
+    $('#to-sources').addEventListener('click',()=>{
+      const heading = $('#p-sources').closest('section').querySelector('h3');
+      heading.scrollIntoView({block:'start'});
+      heading.focus({preventScroll:true});
+    });
     $('#to-routes').addEventListener('click',()=>{
-      const list=$('#p-routes');list.closest('section').scrollIntoView({block:'start'});
+      const list=$('#p-routes');
+      // 卡片已全部可见时保留标题，避免为底部留白滚动整个面板。
+      if (list.getBoundingClientRect().bottom > $('#panel-body').getBoundingClientRect().bottom) {
+        list.closest('section').scrollIntoView({block:'start'});
+      }
       list.firstElementChild?.focus({preventScroll:true});
     });
     $('#btn-north').addEventListener('click', () => this.go('overview'));
@@ -387,16 +406,32 @@ class ThreeView {
   }
 
   initPicking() {
-    let downX = 0, downY = 0, downT = 0;
+    let downX = 0, downY = 0, downT = 0, tap = null, pendingPart = null;
     this.events=new AbortController();this.canvas.addEventListener('pointerdown', (e) => {
+      pendingPart=null;tap=e.isPrimary&&e.button===0?e.pointerId:null;
       downX = e.clientX; downY = e.clientY; downT = performance.now();
     },{signal:this.events.signal});
+    this.canvas.addEventListener('pointermove', e=>{
+      if(tap===e.pointerId&&Math.hypot(e.clientX-downX,e.clientY-downY)>(this.guide.spot?3:7))tap=null
+    },{signal:this.events.signal});
+    this.canvas.addEventListener('pointercancel',()=>{tap=null},{signal:this.events.signal});
     this.canvas.addEventListener('pointerup', (e) => {
+      if(tap!==e.pointerId)return;
+      tap=null;
       const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
       if (moved > 7 || performance.now() - downT > 600) return;
-      if(this.guide.spot)return;
+      if(this.guide.spot){
+        if(moved<=3)pendingPart={x:e.clientX,y:e.clientY,ticket:this.guide.assets.ticket};
+        return
+      }
       const hit = this.pick(e.clientX, e.clientY, this.hitSpheres);
       if (hit) this.guide.go(hit.object.userData.spotId);
+    },{signal:this.events.signal});
+    // A touch generates click after pointerup. Wait until it has a stable target
+    // so that a label cannot also activate on the very tap that requested it.
+    this.canvas.addEventListener('click', () => {
+      const pt=pendingPart;pendingPart=null;
+      if(pt&&pt.ticket===this.guide.assets.ticket&&this.guide.spot)this.guide.assets.inspect.hit(pt.x,pt.y);
     },{signal:this.events.signal});
   }
 
@@ -433,7 +468,7 @@ class ThreeView {
           mesh.material.color.setRGB(1,1,1);mesh.material.vertexColors=true;mesh.material.needsUpdate=true;
         });
         this.batchStats=batchGuide(this.glb);
-        this.scene.add(this.glb);this.dirty=true;
+        this.scene.add(this.glb);this.basin=basinLayer(this);this.dirty=true;
         this.groundCache.clear();
         resolve(gltf);
       }).catch(reject);
@@ -612,7 +647,7 @@ class ThreeView {
       main.renderOrder = 9; main.userData.mainTube = true; this.routeGroup.add(main);
     }
     // 起终点小柱（米白=起、墨黑=终），并配简短地名标签
-    const stops = routeLeg(factsRoutes[routeIdx]).line;
+    const {start, end} = mapEndpoints(factsRoutes[routeIdx]);
     const dotR = clamp(new THREE.Box3().setFromPoints(sel.map(p=>toThree(p))).getSize(new THREE.Vector3()).length()*.012,6,16);
     const mk = (p, color) => {
       const m = new THREE.Mesh(
@@ -625,8 +660,8 @@ class ThreeView {
     mk(sel[0], 0xffefbf);
     mk(sel[sel.length - 1], 0x2b2620);
     this.endLabels = [
-      { p: sel[0], cls: 'start', tag: '起', name: stops[0] || '起点' },
-      { p: sel[sel.length - 1], cls: 'end', tag: '终', name: stops[stops.length - 1]?.replace("（示意）","") || '终点' },
+      { p: sel[0], cls: 'start', tag: '起', name: start },
+      { p: sel[sel.length - 1], cls: 'end', tag: '终', name: end },
     ].map(({ p, cls, tag, name }) => {
       const el = document.createElement('div');
       el.className = `endpoint-tag ${cls}`;
@@ -636,7 +671,7 @@ class ThreeView {
       const s = document.createElement('span'); s.textContent = name;
       el.appendChild(b); el.appendChild(s);
       this.labelsEl.appendChild(el);
-      return { el, pos: toThree(p).add(new THREE.Vector3(0, dotR * 2 + 26, 0)) };
+      return { el, inset: el.offsetWidth / 2 + 6, pos: toThree(p).add(new THREE.Vector3(0, dotR * 2 + 26, 0)) };
     });
 
     const pts3 = sel.map((p) => toThree(p));
@@ -688,9 +723,15 @@ class ThreeView {
     const loop = (now) => {
       if (this.disposed) return;
       this.raf = requestAnimationFrame(loop);
-      this.stepTween(now);
-      this.controls.update();
-      if(document.hidden || document.querySelector('dialog[open]')){this.dirty=true;return}
+      const follow=this.guide.assets.followCtl;
+      if(!follow?.state){this.stepTween(now);this.controls.update()}
+      const waterClock=this.guide.assets.active?.clock;
+      if(document.hidden || document.querySelector('dialog[open]')){
+        if(waterClock)waterClock.last=0;
+        if(follow?.state)follow.state.last=0;
+        this.dirty=true;return
+      }
+      if(follow?.state)follow.frame(this,now);else waterClock?.tick(now);
       if(!this.dirty&&!this.tween)return;
       this.dirty=false;
       // 景名题签投影
@@ -717,11 +758,13 @@ class ThreeView {
       }
 
       // 路线起终点标签投影
-      (this.endLabels || []).forEach(({ el, pos }) => {
+      (this.endLabels || []).forEach(({ el, pos, inset }) => {
         tmp.copy(pos).sub(this.camera.position);
         if (tmp.dot(camDir) <= 0) { el.style.opacity = 0; return; }
         tmp.copy(pos).project(this.camera);
-        el.style.left = `${((tmp.x * 0.5 + 0.5) * w).toFixed(1)}px`;
+        const x = (tmp.x * 0.5 + 0.5) * w;
+        if (x < 0 || x > w) { el.style.opacity = 0; return; }
+        el.style.left = `${clamp(x, inset, w - inset).toFixed(1)}px`;
         el.style.top = `${((-tmp.y * 0.5 + 0.5) * h).toFixed(1)}px`;
         el.style.opacity = 1;
       });
@@ -741,7 +784,9 @@ class ThreeView {
       }
 
       this.guide.assets.before(this);
-      this.renderer.render(this.scene, this.camera);
+      this.basin?.paint(!this.guide.assets.active);
+      try {this.renderer.render(this.scene, this.camera)}
+      finally {this.basin?.paint(false)}
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -751,7 +796,7 @@ class ThreeView {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
     this.clearRoute();
-    this.controls && this.controls.dispose();
+    this.basin?.dispose();this.controls && this.controls.dispose();
     this.scene && this.scene.traverse((o) => {
       if(o.isInstancedMesh)o.dispose();
       if (o.geometry) o.geometry.dispose();
@@ -759,7 +804,14 @@ class ThreeView {
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
       }
     });
-    this.events?.abort();this.renderer && this.renderer.dispose();
+    this.events?.abort();
+    if (this.renderer) {
+      // 静态底图返回三维会复用画布。新渲染器创建 3D 纹理前需恢复像素上传默认值。
+      const gl = this.renderer.getContext();
+      this.renderer.dispose();
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
     this.labelsEl.innerHTML = '';
   }
 }
@@ -778,6 +830,11 @@ class FlatView {
     this.raf = 0;
     this.disposed = false;
     this.build();
+    this.flatSize = new ResizeObserver(() => {
+      this.updateZoomStyles();
+      this.updateScale();
+    });
+    this.flatSize.observe(this.svg);
   }
 
   build() {
@@ -888,6 +945,7 @@ class FlatView {
     const north = document.createElement('div');
     north.style.cssText = 'position:absolute;top:64px;right:18px;font-size:.8rem;color:var(--ink-soft);text-align:center;letter-spacing:.2em;';
     north.innerHTML = '<div style="font-size:1rem">▲</div>北';
+    this.north = north;
     this.host.appendChild(north);
     this.scalebar = document.createElement('div');this.scalebar.id='scale';
     this.scalebar.style.cssText = 'position:absolute;bottom:12px;left:18px;font-size:.72rem;color:var(--ink-soft);';
@@ -953,10 +1011,42 @@ class FlatView {
       } else if (kind === 'endLabel') {
         const role = el.getAttribute('data-role');
         el.setAttribute('font-size', u * (innerWidth < 641 ? .028 : .013));
-        el.setAttribute('dy', role === 'start' ? -u * .05 : u * .035);
+        let dy = role === 'start' ? -.05 : .035;
+        // 同侧的景点题签保留原位，端点文字避开题签与窄屏顶栏。
+        if (el.hasAttribute('data-at-spot')) {
+          if (role === 'end') dy = innerWidth < 641 ? .095 : .07;
+          else if (innerWidth < 641) dy = -.008;
+        }
+        el.setAttribute('dx', 0);
+        el.setAttribute('dy', u * dy);
         el.style.strokeWidth = u * .005;
       }
     });
+    if (this.guide.route != null && innerWidth < 641) this.fitEnds();
+  }
+
+  fitEnds() {
+    // SVG 采用等比居中布局。按实际文字框避开景名、路线另一端和浮动工具栏。
+    const px = this.svg.getScreenCTM()?.a;
+    if (!px) return;
+    const area = this.svg.getBoundingClientRect();
+    const boxes = [$('#viewnav'), this.north, this.svg.querySelector('.flat-spot.active text')]
+      .filter(Boolean).map(node => node.getBoundingClientRect());
+    for (const t of Object.values(this.endEls)) {
+      if (!t || t.style.display === 'none') continue;
+      const r = t.getBoundingClientRect();
+      const dy = Number(t.getAttribute('dy'));
+      const bound = r.top < boxes[1].bottom+4 ? boxes[1].left-4 : area.right;
+      const dx = Math.min(bound - r.right - 6, Math.max(0, area.left - r.left + 6));
+      const candidates = [0, .25, -.25, 1, -1, 2, -2, 3, -3].map(n => n * (r.height + 5));
+      const shift = candidates.find(y =>
+        r.top+y >= area.top+4 && r.bottom+y <= area.bottom-4 &&
+        boxes.every(b => r.right+dx+4 < b.left || r.left+dx-4 > b.right ||
+          r.top+y-4 > b.bottom || r.bottom+y+4 < b.top));
+      t.setAttribute('dx', dx/px);
+      if (shift != null) t.setAttribute('dy', dy+shift/px);
+      boxes.push(t.getBoundingClientRect());
+    }
   }
 
   updateScale() {
@@ -1002,7 +1092,7 @@ class FlatView {
     const pts=this.guide.data.routes[spotId][routeIdx];
     if(!pts?.length)return;
     const fr=((this.guide.facts[spotId]||{}).routes||[])[routeIdx]||{};
-    const stops=routeLeg(fr).line;
+    const {start, end} = mapEndpoints(fr);
     const mkEnd=(role,p,name)=>{
       let t=this.endEls[role];
       if(!t){
@@ -1013,11 +1103,13 @@ class FlatView {
         this.endEls[role]=t;
       }
       t.textContent=`${role==='start'?'起':'终'} · ${name}`;
+      const stop = role === 'start' ? fr.stops?.[0] : fr.stops?.at(-1);
+      t.toggleAttribute('data-at-spot', Boolean(fr.mapEnd && stop && this.guide.spotName(spotId).startsWith(stop)));
       t.setAttribute('x',p[0].toFixed(1));
       t.setAttribute('y',(-p[1]).toFixed(1));
     };
-    mkEnd('start',pts[0],stops[0]||'起点');
-    mkEnd('end',pts[pts.length-1],stops[stops.length-1]?.replace("（示意）","")||'终点');
+    mkEnd('start',pts[0],start);
+    mkEnd('end',pts[pts.length-1],end);
     const region=[...pts,viewSpot(this.guide.data,spotId)];
     const X=region.map(p=>p[0]),Y=region.map(p=>-p[1]);
     const w=Math.max(350,Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))*1.42;
@@ -1028,6 +1120,7 @@ class FlatView {
 
   dispose() {
     this.disposed = true;
+    this.flatSize.disconnect();
     cancelAnimationFrame(this.vbTween);
     cancelAnimationFrame(this.raf);
     this.svg.innerHTML = '';
@@ -1044,7 +1137,7 @@ async function main() {
   let data, facts;
   try {
     bootProgress(0.1);
-    [data, facts] = await Promise.all([fetchJSON('./data.json'), fetchJSON('./facts.json')]);
+    [data, facts] = await Promise.all([fetchJSON('./data.json'), fetchJSON('./facts.json?v=0.1.1')]);
     bootProgress(0.25, '湖山数据已就位…');
   } catch (err) {
     bootFail('数据未就绪（等待 data.json / facts.json 写入）');
@@ -1121,9 +1214,9 @@ main().then(()=>{
     if($('#entrance').open)$('#entrance').close();
     if(!SPOT_IDS.includes(id)){if(!id&&g.spot)g.go('overview');return}
     g.go(id);
-    if(g.mode==='three'&&/^mesh-\d+$/.test(key)){
+    if(g.mode==='three'&&/^mesh-\d+(?:-\d+)?$/.test(key)){
       const ticket=g.assets.ticket;
-      g.assets.init().then(()=>{if(g.assets.ticket!==ticket)return;const item=g.assets.items.get(+key.slice(5));if(item)g.assets.enter('item',item)});
+      g.assets.init().then(()=>{if(g.assets.ticket!==ticket)return;const [id,n=0]=key.slice(5).split('-').map(Number),item=g.assets.items.get(id);if(item&&n<item[4])g.assets.enter('item',item,n)});
       return
     }
     if(key==='route1'||key==='route2')g.selectRoute(key==='route1'?0:1);
