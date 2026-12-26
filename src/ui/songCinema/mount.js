@@ -71,6 +71,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   /** @param {string} message */
   function notify(message) {
     clearTimeout(noticeTimer)
+    notice.hidden = !!opened
     notice.textContent = message
     noticeTimer = window.setTimeout(() => { notice.textContent = '' }, 3400)
   }
@@ -85,12 +86,13 @@ export function mountSongCinemaUI(container, callbacks = {}) {
     refreshCaption()
   }
   function renderView() {
-    lenses.trigger.innerHTML = icon(view) + viewLabels[view] + icon('up')
+    lenses.trigger.innerHTML = icon(view) + '<span>' + viewLabels[view] + '</span>' + icon('up')
     for (const key of views) find('[data-view=' + key + ']').setAttribute('aria-pressed', String(key === view))
   }
   function renderTour() {
     tour.setAttribute('aria-pressed', String(playing))
     tour.title = playing ? '暂停电影巡游' : '开始电影巡游'
+    tour.setAttribute('aria-label', tour.title)
     find('.disc').innerHTML = icon(playing ? 'pause' : 'play')
     find('#play-label').innerHTML = playing ? '暂停<span>巡游</span>' : '<span>电影</span>巡游'
   }
@@ -213,8 +215,9 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   function reveal(n) {
     const card = cards[n]
     const left = card.getBoundingClientRect().left - strip.getBoundingClientRect().left
-    if (left < 3 || left + card.offsetWidth > strip.clientWidth - 3) {
-      strip.scrollLeft += left - 16
+    const pad = parseFloat(getComputedStyle(strip).paddingLeft)
+    if (left < pad - 1 || left + card.offsetWidth > strip.clientWidth - pad + 1) {
+      strip.scrollLeft += left - pad
     }
   }
   for (const panel of panels) {
@@ -222,6 +225,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
     trigger.onclick = () => {
       if (opened === panel) return closePanel(true)
       closePanel(false)
+      notice.textContent = ''
       opened = panel
       trigger.setAttribute('aria-expanded', 'true')
       body.hidden = false
@@ -277,7 +281,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
     find('#home').hidden = false
     find('#home').onclick = home
   }
-  tour.onclick = () => setTour(!playing)
+  tour.onclick = () => { closePanel(false); setTour(!playing) }
   renderView()
   renderTour()
   markCurrent()
@@ -304,7 +308,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
     event.preventDefault()
     event.stopImmediatePropagation()
   }, { signal, capture: true })
-  for (const type of ['pointerdown','pointerup','pointermove','click','dblclick','wheel','keydown','keyup','touchstart','touchmove','touchend']) {
+  for (const type of ['pointerdown','pointerup','pointermove','pointercancel','click','dblclick','wheel','keydown','keyup','touchstart','touchmove','touchend','touchcancel']) {
     element.addEventListener(type, e => e.stopPropagation(), { passive: true })
   }
 
@@ -319,6 +323,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   const pending = new Map()
   save.onclick = async () => {
     if (save.hasAttribute('aria-busy')) return
+    closePanel(false)
     save.setAttribute('aria-busy', 'true')
     const name = scenes[index]?.name ?? '湖山全景'
     try {

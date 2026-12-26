@@ -82,9 +82,9 @@ export const template = `
     <div><span id="number"></span><strong id="name"></strong><span class="dots" aria-hidden="true">${scenes.map(() => '<i></i>').join('')}</span></div>
     <p id="verse"></p><p id="essence"></p>
   </div>
+  ${gallery}
   <nav class="dock jade" aria-label="观景导演台">
-    <button id="open" aria-controls="scenery" aria-expanded="false">${icon('scroll')}西湖十景${icon('up')}</button>
-    ${gallery}
+    <button id="open" aria-controls="scenery" aria-expanded="false">${icon('scroll')}<span>西湖十景</span>${icon('up')}</button>
     <button id="tour" aria-label="电影巡游" aria-pressed="false">
       <span class="disc"></span><span id="play-label"></span>
     </button>

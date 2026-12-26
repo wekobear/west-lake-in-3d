@@ -1386,6 +1386,31 @@ function finishBoot() {
   $('#boot').classList.add('done');
 }
 
+// Mobile keyboards can resize or pan the visual viewport without a layout
+// resize. Keep fixed overlays inside it, leaving browser pinch zoom alone.
+function trackViewport(){
+  const root=document.documentElement, viewport=window.visualViewport;
+  let frame=0;
+  function measure(){
+    frame=0;
+    const normal=viewport && Math.abs(viewport.scale-1)<.01;
+    const height=normal?viewport.height:innerHeight;
+    const top=normal?Math.min(viewport.offsetTop,innerHeight-height):0;
+    root.style.setProperty('--visual-height',height+'px');
+    root.style.setProperty('--visual-top',Math.max(0,top)+'px');
+    root.toggleAttribute('data-short-view',height<480);
+  }
+  function schedule(){
+    if(!frame)frame=requestAnimationFrame(measure);
+  }
+  measure();
+  viewport?.addEventListener('resize',schedule);
+  viewport?.addEventListener('scroll',schedule);
+  window.addEventListener('resize',schedule);
+  window.addEventListener('pageshow',schedule);
+}
+
+trackViewport();
 main().then(()=>{
   const g=window.__guide;
   if(!g)return;

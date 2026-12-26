@@ -78,6 +78,13 @@ export class SongWorld {
         return view.canvas
       }
     })
+    // A moving browser toolbar can resize dvh without a window resize event.
+    const size = new T.Vector2()
+    this.sizing = new ResizeObserver(() => {
+      view.renderer.getSize(size)
+      if (view.canvas.clientWidth !== size.x || view.canvas.clientHeight !== size.y) view.onResize()
+    })
+    this.sizing.observe(view.canvas)
     document.body.classList.add('song-world')
     Object.assign(view.controls,{minPolarAngle:.05,maxPolarAngle:2.12,minDistance:3,maxDistance:12500})
     for (const hit of view.hitSpheres) hit.position.fromArray(subjects[hit.userData.spotId])
@@ -228,6 +235,7 @@ export class SongWorld {
   }
   dispose() {
     const v=this.v
+    this.sizing.disconnect()
     this.ui.destroy()
     this.water.dispose()
     this.sky.dispose()
