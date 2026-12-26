@@ -215,7 +215,7 @@ export async function addRegion(view){
  city.name='杭州 · OSM + CNBH';woods.name='环湖 · CHMv2';land.name='远山 · GLO30';
  view.camera.layers.enable(1);
  view.scene.add(sky,land,city,woods,rain);
- view.region={buildings,parts,trees,city,woods,region,ready:true,
+ view.region={buildings,parts,trees,city,woods,land,region,ready:true,
   update(active,high){
    const solo=!!active&&!active.sky;
    city.visible=woods.visible=land.visible=!solo;

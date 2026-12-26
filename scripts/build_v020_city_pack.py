@@ -12,6 +12,7 @@ from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import gaussian_filter, minimum_filter
 import shapely as sh
 from shapely.geometry import shape
+from lake_surface import water_triangles
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / 'guide'
@@ -95,7 +96,10 @@ def encode(poly, base, height, source):
 
 def build(data, archive):
     lake = json.loads((GUIDE/'data.json').read_text())
-    water = sh.union_all([sh.make_valid(sh.Polygon(r[0], r[1:])) for r in lake['water']])
+    mapped = [sh.make_valid(sh.Polygon(r[0], r[1:])) for r in lake['water']]
+    surface = sh.union_all(sh.polygons(water_triangles(archive/'lake.glb')))
+    assert abs(surface.area - 6_301_355) < 2, surface.area
+    water = sh.union_all([surface, *mapped])
     reserves = [sh.Point(x, y).buffer(95) for x, y, _ in lake['spots'].values()]
     reserves += [sh.LineString(lake[name]).buffer(24) for name in ('su', 'bai')]
     forbidden = sh.union_all([water.buffer(1), *reserves])
@@ -136,7 +140,7 @@ def build(data, archive):
             source = 4 if h else 0
         simplified = sh.set_precision(geom.simplify(1 if x*x+y*y < 16e6 else 2), .5)
         for poly in sh.get_parts(simplified):
-            if poly.area < 10:
+            if poly.area < 10 or sh.intersects(forbidden, poly):
                 continue
             buildings.append((poly, x, y, min(400, max(3, h or 6.6)), source))
             geoms.append(poly)
@@ -158,12 +162,18 @@ def build(data, archive):
     x = x[keep] + rng.integers(-4, 5, sum(keep))
     y = y[keep] + rng.integers(-4, 5, sum(keep))
     h = chm[i[keep], j[keep]]
-    clear = water.buffer(3).union(sh.union_all(reserves[:5]))
-    valid = ~sh.contains_xy(clear, x, y)
+    # Signed int16 plan coordinates are already integral here. A small
+    # conservative margin covers the chord error of the circular joins.
+    clear = water.buffer(3.02).union(sh.union_all(reserves[:5]))
+    sh.prepare(clear)
+    valid = ~sh.intersects_xy(clear, x, y)
     hit, _ = sh.STRtree(geoms).query(sh.points(x, y), predicate='dwithin', distance=3)
     valid[hit] = False
     x, y, h = x[valid], y[valid], h[valid]
     crowns = np.column_stack([x, y, np.rint(ground(x, y)*4), np.rint(h*4)]).astype('<i2')
+    sh.prepare(water)
+    assert not sh.intersects(water, geoms).any()
+    assert not sh.intersects_xy(clear, crowns[:, 0], crowns[:, 1]).any()
     rng.shuffle(crowns)
     buffer = pack('<4sIIII', b'XH02', len(retained), len(records), len(crowns), sum(map(len, records)))
     buffer += b''.join(records) + crowns.tobytes()

@@ -8,6 +8,8 @@ const shadeMap={value:null},shadeReady={value:false};
 // The mesh, projection and fog remain fully three-dimensional as the eye moves.
 const verge={value:null},vergeReady={value:false};
 function dawnGround(s,plaster,lawn){
+ // Shader-local defines must not change the next pass's program cache key.
+ s.defines={...s.defines};
  if(lawn){
   if(!verge.value){
    const t=new TextureLoader().load(new URL('./verge.png',import.meta.url).href,()=>{
@@ -77,7 +79,7 @@ export function dawnAir(root,enabled,overview=false){
  root.traverse(item=>{
   if(!item.isMesh)return;
   for(const m of Array.isArray(item.material)?item.material:[item.material]){
-   if(!m||visited.has(m)||!m.fog||m.isShaderMaterial||m.transparent&&m.opacity<.7)continue;
+   if(!m||m.userData.hull||visited.has(m)||!m.fog||m.isShaderMaterial||m.transparent&&m.opacity<.7)continue;
    visited.add(m);
    const old=layers.get(m);
    if(old){old.value=enabled;continue}
@@ -89,7 +91,8 @@ export function dawnAir(root,enabled,overview=false){
    const ground=item.userData.original===1&&m.name==='水岸 · 苔石'||
     item.name.includes('湖盆')&&(/^林带 /.test(m.name)||m.name==='岸草 · 结缕草');
    const lawn=ground&&m.name==='岸草 · 结缕草';
-   m.customProgramCacheKey=()=>key+(overview?'-overview':'')+(lawn?'-baidi-verge-v1':plaster?'-lake-plaster-v1':ground?'-lake-ground-v1':'-lake-air-v1');
+   const dusk=(item.userData.original===0||item.name.includes('湖盆'))&&/^(林带 |山林 · 青黛|岸草 · 结缕草)/.test(m.name);
+   m.customProgramCacheKey=()=>key+(dusk?'-dusk-floor-1':'')+(overview?'-overview':'')+(lawn?'-baidi-verge-v1':plaster?'-lake-plaster-v1':ground?'-lake-ground-v1':'-lake-air-v1');
    m.onBeforeCompile=function(s,r){
     bind.call(this,s,r);
     if(!s.vertexShader.includes('#include <fog_vertex>')||
@@ -103,6 +106,7 @@ export function dawnAir(root,enabled,overview=false){
      s.fragmentShader=atmosphere+'\n'+s.fragmentShader;
     }
     if(ground||plaster)dawnGround(s,plaster,lawn);
+    if(dusk)bindDusk(s);
 
     s.vertexShader='varying vec3 sightLine;\n'+s.vertexShader.replace('#include <fog_vertex>',`
      #include <fog_vertex>
@@ -158,13 +162,12 @@ export function dawnAir(root,enabled,overview=false){
 // Dusk transmittance, rasterized at 0.5 m from the south bank DSM, tree
 // placement matrices and level-zero crown meshes. No camera-space mask.
 const duskTex={value:null},duskReady={value:false};
-const receivers=[];
-export function duskGround(active,...roots){
- for(const [o,original] of receivers){
-  o.material.dispose();o.material=original
- }
- receivers.length=0;
- if(!active)return;
+const duskEnabled={value:false};
+export function duskGround(active){
+ duskEnabled.value=active;
+ if(active)loadDusk();
+}
+export function loadDusk(){
  if(!duskTex.value){
   const t=new TextureLoader().load(new URL('./dusk-ground.png',import.meta.url).href,()=>{
    duskReady.value=true;
@@ -172,24 +175,17 @@ export function duskGround(active,...roots){
   },undefined,()=>{ /* Keep the unshaded terrain when the optional asset is unavailable. */ });
   t.flipY=false;t.anisotropy=8;duskTex.value=t
  }
- for(const root of roots)root?.traverse(o=>{
-  if(!o.isMesh||o.userData.original!==0&&!o.name.includes('湖盆'))return;
-  const original=o.material;
-  if(original&&!Array.isArray(original)&&/^(林带 |山林 · 青黛|岸草 · 结缕草)/.test(original.name)){
-   receivers.push([o,original]);
-   const m=o.material=original.clone();
-   const bind=original.onBeforeCompile,key=original.customProgramCacheKey();
-   m.customProgramCacheKey=()=>key+'-dusk-floor-1';
-   m.onBeforeCompile=function(s,r){
-    bind.call(this,s,r);
-    Object.assign(s.uniforms,{duskTex,duskReady});
+ return duskTex.value
+}
+function bindDusk(s){
+    Object.assign(s.uniforms,{duskTex,duskReady,duskEnabled});
     s.vertexShader='varying vec2 duskXZ;\n'+s.vertexShader.replace('#include <project_vertex>',`
      #include <project_vertex>
      duskXZ=(modelMatrix*vec4(transformed,1.)).xz;
     `);
-    s.fragmentShader='uniform sampler2D duskTex; uniform bool duskReady; varying vec2 duskXZ;\n'+s.fragmentShader
+    s.fragmentShader='uniform sampler2D duskTex; uniform bool duskReady,duskEnabled; varying vec2 duskXZ;\n'+s.fragmentShader
     .replace('#include <opaque_fragment>',`
-     if(duskReady){
+     if(duskEnabled&&duskReady){
       vec2 pos=duskXZ-vec2(-192.,544.), span=vec2(1152.,928.);
       vec2 dist=min(pos,span-pos);
       float edge=smoothstep(0.,54.,min(dist.x,dist.y));
@@ -199,7 +195,4 @@ export function duskGround(active,...roots){
      }
      #include <opaque_fragment>
     `);
-   };
-  }
- });
 }

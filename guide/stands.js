@@ -4,7 +4,7 @@ let shared;
 // Far stands used to draw baked albedo with no light response, so backlit
 // shore lines glowed the same as sunlit ones. Share the canopy shading model.
 const material=canopyPatch(new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,emissive:new T.Color(.012,.021,.009)}),{backlit:.18,sky:.42});
-export async function forest(model,trs,skip,eye,aim,dusk=false){
+export async function forest(model,trs,skip,eye,aim,dusk=false,checkpoint){
  if(!shared)shared=fetch('./bosque.bin').then(r=>r.arrayBuffer()).then(ab=>{
   const parts=new Map();let j=0;
   while(j<ab.byteLength){
@@ -19,6 +19,7 @@ export async function forest(model,trs,skip,eye,aim,dusk=false){
  const dx=eye.x,dz=eye.z;
  for(const [id,idx,c,at,n] of model.items){
   if(!parts.has(id*4))continue;
+  await checkpoint();
   for(let j=at;j<at+n;j++){
    if(skip.has(j))continue;
    const off=j*16,x=trs[off+12],z=trs[off+14],
@@ -36,8 +37,10 @@ export async function forest(model,trs,skip,eye,aim,dusk=false){
   }
  }
  for(const [k,indices] of groups){
+  await checkpoint();
   const g=parts.get(k),mesh=new T.InstancedMesh(g,material,indices.length);
   let p=0;for(const j of indices){
+   if(!(p%1024))await checkpoint();
    mesh.setMatrixAt(p,tmp.fromArray(trs,j*16));
    const v=Math.sin(j*1.023)*.17+Math.cos(j*.712)*.13;
    mesh.setColorAt(p++,color.setRGB(.96+v*1.14,.93+v*.6,1.12+v*.3))

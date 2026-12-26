@@ -382,6 +382,8 @@ class ThreeView {
 
   initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+    // Keep the same program key when returning from a shadowed close-up.
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.guide.high?2:1.35));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
@@ -877,10 +879,10 @@ class ThreeView {
         this.tagObstacles.map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height):[];
       for(const p of projected)if(p.show)p.rect=p.el.getBoundingClientRect();
       for(const {el,rect:r} of projected){
-        const clear=gap=>r&&r.left>=gap&&r.top>=gap&&r.right<=w-gap&&r.bottom+20<=h-gap&&
-          !blocked.some(b=>r.left<b.right+gap&&r.right>b.left-gap&&r.top<b.bottom+gap&&r.bottom+20>b.top-gap);
+        const clear=gap=>r&&r.left>=gap&&r.top>=gap&&r.right<=w-gap&&r.bottom+24<=h-gap&&
+          !blocked.some(b=>r.left<b.right+gap&&r.right>b.left-gap&&r.top<b.bottom+gap&&r.bottom+24>b.top-gap);
         const safe=clear(0),visible=safe&&clear(6);
-        if(visible)blocked.push(r);
+        if(visible)blocked.push({left:r.left,right:r.right,top:r.top,bottom:r.bottom+24});
         // Fade in the safety margin, but never paint or hit-test under a control.
         el.classList.toggle('hidden',!safe);
         el.style.opacity=visible?'1':'0';el.style.pointerEvents=visible?'auto':'none';

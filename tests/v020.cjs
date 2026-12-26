@@ -64,7 +64,7 @@ async function visit(b,width,height){
    return {loadedMs:Math.round(performance.now()),renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
     trees:v.region.woods.count,buildings:v.region.buildings,transfer:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0)}
   }))
-  assert.equal(stats.buildings,25265)
+  assert.equal(stats.buildings,25250)
   stats.lake=await measure(false)
   await capture('noon')
   stats.motion=await measure(true)

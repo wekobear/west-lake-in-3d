@@ -226,6 +226,10 @@ export class Excursion{
   else if(custom)this.g.view.tweenCamera(...custom,2450);
   this.g.view.resize();
  }
+ prepareNext(){
+  const next=scenes[this.index+1];
+  if(next?.[1])this.g.assets.preload(next[1],next[2],next[5]);
+ }
  frame(now){
   if(!this.playing||document.hidden)return;
   const g=this.g,v=g.view;
@@ -234,6 +238,7 @@ export class Excursion{
   const [hold,,,,arc]=scenes[this.index];
   if(!this.arrived){
    this.arrived=now;
+   this.prepareNext();
    this.vector=v.camera.position.clone().sub(v.controls.target);
   }
   const u=MathUtils.smoothstep(now-this.arrived,0,hold*1000);
@@ -257,6 +262,7 @@ export class Excursion{
  stop(){
   if(!this.playing)return;
   this.playing=false;
+  this.g.assets.cancelPreload();
   this.g.assets.takeOver();
   document.body.classList.remove('cruising');
   $('chapter').hidden=true;$('cruise').setAttribute('aria-pressed','false');

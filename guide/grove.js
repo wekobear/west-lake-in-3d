@@ -169,7 +169,7 @@ function willowTimber(data,code){
  leaves.setDrawRange(skip,page.n-skip);
  return w.pair=[leaves,geo]
 }
-export async function grove(model,trs,skip,eye,aim,dusk=false,localWood=null){
+export async function grove(model,trs,skip,eye,aim,dusk=false,localWood=null,checkpoint){
  const split=[];
  const shoreDetail=dusk?shoreLevels(model,trs,skip,eye):null;
  const data=await banks(),batches=new Map(),wood=new T.Group(),m=new T.Matrix4(),tint=new T.Color();
@@ -181,6 +181,7 @@ export async function grove(model,trs,skip,eye,aim,dusk=false,localWood=null){
  let count=0,total=0;
  for (const [id,j,c,at,n,x,y,z] of model.items){
   if(!data.index.has(id*4))continue;
+  await checkpoint();
   const shrub=id===349||(id>=387&&id<=389)||id===186||id===187;
   const range=n===1?(shrub?172:1700):standDistance(id);
   for(let j=at;j<at+n;j++){
@@ -205,6 +206,7 @@ export async function grove(model,trs,skip,eye,aim,dusk=false,localWood=null){
   }
  }
  for(const [code,indices,separate] of [...batches,...split]){
+  await checkpoint();
   const [geom,trunk]=separate?willowTimber(data,code):[unpack(data,code)],fine=code%4===0;
   if(trunk){
    const o=new T.Mesh(trunk,bark.get(code));

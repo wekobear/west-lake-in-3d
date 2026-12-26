@@ -255,6 +255,7 @@ function finishBoat(groups){
    if(mat.map)mat.bumpMap=null;
    const wood=[194,196,201,202].includes(part);
    if(wood&&!mat.map){mat.dispose();continue}
+   mat.userData.hull=true;
    mat.customProgramCacheKey=()=>wood?'moor54-timber':'moor54-cloth';
    mat.onBeforeCompile=shader=>{
      shader.uniforms.hullPart={value:part};

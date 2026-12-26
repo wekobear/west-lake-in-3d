@@ -33,6 +33,8 @@ async function exitButton(p,height){
  await p.tap('#cruise')
  await p.waitForFunction(()=>__guide.trip.index===0&&__guide.trip.arrived)
  const result=await p.evaluate(()=>{
+  window.warming=__guide.assets.staged.controller.signal
+  if(warming.aborted||__guide.assets.active)throw Error('Unexpected initial warmup state')
   const btn=document.querySelector('#land'),r=btn.getBoundingClientRect()
   if(r.height<44||r.width<44||document.querySelector('#foot').getClientRects().length)throw Error('Exit layout')
   let hits=0
@@ -45,7 +47,7 @@ async function exitButton(p,height){
  })
  await shot(p,'exit-'+height)
  await p.touchscreen.tap(result.x,result.y)
- assert.ok(await p.evaluate(()=>!__guide.trip.playing&&document.querySelector('#chapter').hidden))
+ assert.ok(await p.evaluate(()=>!__guide.trip.playing&&!__guide.assets.staged&&warming.aborted&&document.querySelector('#chapter').hidden))
  report.exits.push(result)
 }
 async function enter(p,height){
@@ -152,8 +154,8 @@ async function interrupt(p,ms,method){
  const verify=async()=>p.evaluate(ticket=>{
   const g=__guide,v=g.view,a=g.assets
   return !g.trip.playing&&!g.spot&&!location.hash&&!v.tween&&v.controls.enabled&&a.ticket>ticket&&
-    !a.active&&!a.ready&&!a.pendingView&&!a.key&&!v.daylight.layer&&v.daylight.id==='noon'&&
-    v.region.woods.visible&&v.region.woods.count===84543&&v.region.city.visible&&v.camera.position.y>1500
+    !a.staged&&!a.active&&!a.ready&&!a.pendingView&&!a.key&&!v.daylight.layer&&v.daylight.id==='noon'&&
+    v.region.woods.visible&&v.region.woods.count===Math.round(v.region.trees*.62)&&v.region.city.visible&&v.camera.position.y>1500
  },before.ticket)
  assert.ok(await verify(),'immediate takeover')
  await p.waitForTimeout(method==='Escape'?4000:450)

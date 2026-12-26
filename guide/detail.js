@@ -1,3 +1,4 @@
+import {prewarm,workBudget} from './prewarm.js';
 import {chainStrips} from './batch.js';
 import {InspectPart} from './pick.js';
 import {dawnAir,duskGround} from './air.js';
@@ -39,10 +40,10 @@ const mobile=()=>matchMedia('(max-width: 960px)').matches;
 // screen-right axis. Positive moves the rig right, so the full-height column
 // that the recorded locator frames dead centre leaves the middle of the shot.
 const G4_SIDE=-0.55;
-const fetchOne=async(url,kind)=>{let r=await fetch('./detail/'+url);if(!r.ok)throw Error('读取失败 '+url);return r[kind]()};
+const fetchOne=async(url,kind,signal)=>{let r=await fetch('./detail/'+url,{signal});if(!r.ok)throw Error('读取失败 '+url);return r[kind]()};
 function nearCamera(id){return id==='390'||id==='455'||id.startsWith('B')}
 // GPU buffers reference the original GLB channels, keeping the same seams, indices and material groups.
-function unpack(ab,banks){
+async function unpack(ab,banks,step){
  const b=new DataView(ab);if(b.getUint32(0,true)!==0x46546c67||b.getUint32(8,true)!==ab.byteLength)throw Error('GLB header');
  const n=b.getUint32(12,true),desc=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,20,n)));
  const read=(id)=>{let a=desc.accessors[id],v=desc.bufferViews[a.bufferView],k=({VEC3:3,VEC2:2,SCALAR:1})[a.type];
@@ -53,13 +54,22 @@ function unpack(ab,banks){
  };
  const out=new Map();
  for(const node of desc.nodes){
-  let shapes=desc.meshes[node.mesh].primitives.map(pr=>{
+  const shapes=[];
+  for(const pr of desc.meshes[node.mesh].primitives){
+   await step();
    let geo=new T.BufferGeometry();geo.setAttribute('position',read(pr.attributes.POSITION));
    geo.setAttribute('normal',read(pr.attributes.NORMAL));geo.setIndex(read(pr.indices));
    if(pr.attributes.TEXCOORD_0!==undefined)geo.setAttribute('uv',read(pr.attributes.TEXCOORD_0));
-   geo.computeBoundingSphere();
-   return [geo,banks.material(desc.materials[pr.material],desc,node.extras.sourceId)]
-  });out.set(node.extras.sourceId,shapes)
+   // glTF POSITION extrema include the complete mesh. Use this conservative
+   // sphere instead of walking multi-million vertex pages twice on the UI thread.
+   const bounds=desc.accessors[pr.attributes.POSITION];
+   if(bounds.min&&bounds.max){
+    geo.boundingBox=new T.Box3(new T.Vector3(...bounds.min),new T.Vector3(...bounds.max));
+    geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere());
+   }else geo.computeBoundingSphere();
+   shapes.push([geo,banks.material(desc.materials[pr.material],desc,node.extras.sourceId)])
+  }
+  out.set(node.extras.sourceId,shapes)
  }
  return out
 }
@@ -175,11 +185,12 @@ const partNames={
 };
 function byName(n){return n.replace(/\b(?:ping|duan)_\w+/g,key=>partNames[key]||key).replace(/^willow /,'垂柳 ').replace(/^peach /,'桃树 ').replace(/^camphor /,'香樟 ').replace(/^次林 /,'次生林 ').replace(/_/g,' ').replace(/^12 /,'')}
 function layerName(s){return s.replace(/^[0-9]+[a-z]*\s*/,'').split('|')[0].trim()}
-function repairTinyNormals(g,id){
+async function repairTinyNormals(g,id,checkpoint){
  if(![48,49,50,51,52,54,227,346,364,419].includes(id))return;
  const pos=g.attributes.position,n=g.attributes.normal,idx=g.index.array;
  const bad=new Map();let normalized=0,derived=0,isolated=0;
  for(let i=0;i<n.count;i++){
+  if(i%32768===0)await checkpoint();
   const x=n.getX(i),y=n.getY(i),z=n.getZ(i),l2=x*x+y*y+z*z;
   if(Math.abs(l2-1)<=.021)continue;
   if(l2===0){bad.set(i,{area:0});continue;}
@@ -188,6 +199,7 @@ function repairTinyNormals(g,id){
  if(bad.size){
   const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
   for(let i=0;i<idx.length;i+=3){
+   if(i%49152===0)await checkpoint();
    if(!bad.has(idx[i])&&!bad.has(idx[i+1])&&!bad.has(idx[i+2]))continue;
    a.fromBufferAttribute(pos,idx[i]);b.fromBufferAttribute(pos,idx[i+1]).sub(a);c.fromBufferAttribute(pos,idx[i+2]).sub(a);
    b.cross(c);const area=b.lengthSq();if(area<1e-34)continue;
@@ -204,7 +216,7 @@ function repairTinyNormals(g,id){
  if(normalized||derived)n.needsUpdate=true;
  return {normalized,derived,isolated};
 }
-function releaseGroup(ob){ob.traverse(q=>{if(q.isInstancedMesh)q.dispose()});ob.removeFromParent()}
+function releaseGroup(ob){ob.userData.rig?.dispose();ob.traverse(q=>{if(q.isInstancedMesh)q.dispose()});ob.removeFromParent()}
 // Average sRGB colour of every baseColorTexture in guide/detail/tex, measured
 // offline from the local source files (~0.9 KB inline, no extra downloads).
 // While a texture is still in flight the shared Texture shows a 1×1 canvas of
@@ -336,23 +348,25 @@ export class InteractiveLake{
   shorelineFinish(mat);
   this.mats.set(key,mat);return mat
  }
- async page(name){
+ async page(name,signal,step=workBudget(signal)){
    if(this.files.has(name))return this.files.get(name);
-   if(!this.pending.has(name)){
-    let p=fetchOne(name,'arrayBuffer').then(bytes=>{
-      const page=unpack(bytes,this);
+   if(!this.pending.has(name)||this.pending.get(name).signal?.aborted){
+    let p=fetchOne(name,'arrayBuffer',signal).then(async bytes=>{
+      const page=await unpack(bytes,this,step);
       for(const [id,parts] of page){
-       for(const [geometry] of parts)repairTinyNormals(geometry,id);
+       for(const [geometry] of parts){await step();await repairTinyNormals(geometry,id,step)}
        if(id===75||id===133)dressTerrace(id,parts)
       }
+      signal?.throwIfAborted();
       this.files.set(name,page);return page
-    }).finally(()=>this.pending.delete(name));
+    }).finally(()=>{if(this.pending.get(name)===p)this.pending.delete(name)});
+    p.signal=signal;
     this.pending.set(name,p)
    }
    return this.pending.get(name)
  }
  trim(keep=new Set()){
-  for(let [s,p] of this.files)if(!keep.has(s)){
+  for(let [s,p] of this.files)if(!keep.has(s)&&!this.staged?.keep?.has(s)){
    for(const pieces of p.values())for(const [g] of pieces)g.dispose();this.files.delete(s)
   }
  }
@@ -440,6 +454,7 @@ export class InteractiveLake{
   v.tween=null;v.dirty=true;
  }
  clear(){
+  if(!this.g.trip?.playing)this.cancelPreload();
   this.progress(null);
   this.inspect.reset();
   ++this.ticket;this.followCtl?.stop(false);this.ready=false;this.followCtl?.syncVis();this.restore();this.trim();
@@ -479,6 +494,104 @@ export class InteractiveLake{
    c.near=Math.max(.0001,r/1900);c.far=Math.max(this.originalFar,length*7);
    c.position.copy(v.controls.target).addScaledVector(d,length);
    v.controls.update();c.updateProjectionMatrix();v.dirty=true
+ }
+ pages(plan){return new Set([...plan.keys()].map(id=>this.model.src[id].file))}
+ cancelPreload(){
+  const job=this.staged;
+  if(!job)return;
+  this.staged=null;
+  job.controller.abort();
+  // A pending compileAsync still polls the material until linking finishes.
+  // Abort immediately, then free its detached resources once that poll exits.
+  job.promise.then(()=>{
+   if(job.bundle){job.bundle.mirror?.dispose();releaseGroup(job.bundle.node)}
+  });
+  this.trim(this.active?this.pages(this.active.plan):new Set());
+ }
+ preload(spot,key,pose){
+  this.cancelPreload();
+  const v=this.g.view,job=this.staged={spot,key,controller:new AbortController()};
+  const signal=job.controller.signal;
+  const current=()=>!signal.aborted&&this.staged===job&&!v.disposed;
+  job.promise=(async()=>{
+   await this.init();
+   if(!current())return null;
+   const c=this.model.cameras[key];
+   const [a,b]=pose||[new T.Vector3(...c[0]),new T.Vector3(...c[0]).addScaledVector(new T.Vector3(...c[1]),c[3])];
+   const plan=this.plan(nearCamera(key)?'boat':spot,key,a,b);
+   job.keep=this.pages(plan);
+   const bundle=await this.assemble({spot,key,a,b,plan,keep:job.keep,current,signal});
+   if(!bundle)return null;
+   job.bundle=bundle;
+   if(!current())return null;
+   dawnAir(bundle.node,true);
+   if(waveRegion(key)?.name==='boat'){
+    const {loadMoor}=await import('./moor.js');
+    if(!current())return null;
+    const rig=await loadMoor(bundle.node);
+    if(!current()){rig.dispose();return null}
+    bundle.node.userData.rig=rig;
+   }
+   bundle.mirror=await prewarm(v,bundle.node,spot,key,workBudget(signal));
+   return current()?bundle:null
+  })().catch(e=>{
+   if(!signal.aborted)console.warn('巡游预热失败，抵达时重新装入',e);
+   if(current()&&job.bundle){releaseGroup(job.bundle.node);job.bundle=null}
+   return null
+  });
+ }
+ async assemble({spot,key,a,b,plan,keep,item,current,signal}){
+   const d=this.model,v=this.g.view;
+   // Start the largest outstanding pages first so a long mesh does
+   // not serialize the tail of the load. Reuse any already resident pages.
+   const names=new Set(),node=new T.Group(),wait=Array.from(keep)
+    .sort((a,b)=>d.files[b][0]-d.files[a][0]);
+   const skip=new Set([...plan.values()].flat());
+   const localWood=!item&&(key==='B5'||key==='390')?{key,material:this.material.bind(this)}:null;
+   const checkpoint=workBudget(signal);
+   const trees=item?new T.Group():grove(d,this.transforms,skip,a,b,spot==='lei',localWood,checkpoint);
+   const hills=item?new T.Group():forest(d,this.transforms,skip,a,b,spot==='lei',checkpoint);
+   node.name=d.revision+' · 三维实景层';
+   let done=0;
+   const step=async()=>{while(wait.length&&current()){
+    const pageName=wait.shift();
+    if(signal)await checkpoint(true);
+    await this.page(pageName,signal,checkpoint);
+    if(!current())return;
+    if(!signal)this.progress('精细模型　'+(++done)+' / '+keep.size,done,keep.size)
+   }};
+   const [ridge,plants,probes]=await Promise.all([hills,trees,key.startsWith('G')&&v.renderer.capabilities.isWebGL2?hallData():null,...Array.from({length:signal?2:mobile()?4:5},step)]);
+   node.add(plants,ridge);
+   if(!current()){releaseGroup(node);return null}
+   try{
+   let total=0,placed=0;
+   for(let [id,indices] of plan){
+    const rec=d.src[id];const meshes=this.files.get(rec.file).get(+id);
+    for(const [original,mat] of meshes){
+     await checkpoint();
+     if(!current()){releaseGroup(node);return null}
+     const chunks=!item&&(id===29||id===46)?await chainStrips(original,checkpoint):[original];
+     for(const geom of chunks){
+      let o;
+      if(indices.length===1){
+       o=new T.Mesh(geom,mat);o.matrix.fromArray(this.transforms,indices[0]*16);o.matrixAutoUpdate=false
+      }else{
+       o=new T.InstancedMesh(geom,mat,indices.length);
+       for(let j=0;j<indices.length;j++){
+        if(!(j%512))await checkpoint();
+        o.setMatrixAt(j,M.fromArray(this.transforms,indices[j]*16))
+       }
+       o.computeBoundingSphere()
+      }
+      o.castShadow=!mat.transparent;o.receiveShadow=true;o.name=rec.n;o.userData.original=id;o.userData.placements=indices;
+      node.add(o)
+     }
+    }
+    for(const j of plan.labels.get(id))names.add(d.names[j]);
+    total+=rec.t*indices.length;placed+=indices.length
+   }
+   return {node,plan,keep,names,probes,total,placed}
+   }catch(e){releaseGroup(node);throw e}
  }
  async enter(key,item=null,instance=0,wide=false,destination=null){
   const g=this.g,v=g.view;if(!v?.camera||g.mode!=='three'||!g.spot||g.route!=null)return;
@@ -556,56 +669,32 @@ export class InteractiveLake{
      v.tween=null;v.camera.position.copy(a);v.controls.target.copy(b);
     }
    }
-   const plan=this.plan(focus,key,a,b,item,instance),keep=new Set([...plan].map(([id])=>d.src[id].file));
-   this.restore();this.trim(keep);
-   if(key==='G1'||key==='G2')this.startLook(v,a,b);
-   // Start the largest outstanding pages first so a long mesh does
-   // not serialize the tail of the load. Reuse any already resident pages.
-   const names=new Set(),node=new T.Group(),wait=Array.from(keep)
-    .sort((a,b)=>d.files[b][0]-d.files[a][0]);
-   const skip=new Set([...plan.values()].flat());
-   const localWood=!item&&(key==='B5'||key==='390')?{key,material:this.material.bind(this)}:null;
-   const trees=item?new T.Group():grove(d,this.transforms,skip,a,b,this.g.spot==='lei',localWood);
-   const hills=item?new T.Group():forest(d,this.transforms,skip,a,b,this.g.spot==='lei');
-   node.name=d.revision+' · 三维实景层';
-   let done=0;
-   const step=async()=>{while(wait.length&&serial===this.ticket){
-    const pageName=wait.shift();await this.page(pageName);
-    if(serial!==this.ticket)return;
-    this.progress('精细模型　'+(++done)+' / '+keep.size,done,keep.size)
-   }};
-   const [ridge,plants,probes]=await Promise.all([hills,trees,key.startsWith('G')&&v.renderer.capabilities.isWebGL2?hallData():null,...Array.from({length:mobile()?4:5},step)]);
+   const job=this.staged;
+   const match=job&&g.trip.playing&&job.key===key&&job.spot===spot;
+   if(job&&!match)this.cancelPreload();
    const current=()=>serial===this.ticket&&g.view===v&&!v.disposed;
+   this.restore();
+   if(key==='G1'||key==='G2')this.startLook(v,a,b);
+   let bundle=match?await job.promise:null;
+   if(!current())return;
+   if(match&&!bundle)this.staged=null;
+   if(!bundle){
+    const plan=this.plan(focus,key,a,b,item,instance),keep=this.pages(plan);
+    this.trim(keep);
+    bundle=await this.assemble({spot,key,a,b,plan,keep,item,current});
+   }
+   if(!bundle)return;
+   const {node,plan,keep,names,probes,total,placed}=bundle;
    const arrived=()=>item||v.camera.position.distanceToSquared(a)<=180*180&&this.nearSite(v,b);
    // A missing tween can equally mean the flight was cancelled. Check the
    // actual eye and destination again after IO and every animation yield.
    while(current()&&!arrived()&&v.tween)
     await new Promise(requestAnimationFrame);
+   if(match&&this.staged===job)this.staged=null;
    if(!current()||!arrived()){
-    releaseGroup(ridge);releaseGroup(plants);
+    if(!match||!job.controller.signal.aborted){bundle.mirror?.dispose();releaseGroup(node)}
     if(current())this.takeOver();
     return
-   }
-   node.add(plants,ridge);
-   let total=0,placed=0;
-   for(let [id,indices] of plan){
-    const rec=d.src[id];const meshes=this.files.get(rec.file).get(+id);
-    for(const [original,mat] of meshes){
-     const chunks=!item&&(id===29||id===46)?chainStrips(original):[original];
-     for(const geom of chunks){
-      let o;
-      if(indices.length===1){
-       o=new T.Mesh(geom,mat);o.matrix.fromArray(this.transforms,indices[0]*16);o.matrixAutoUpdate=false
-      }else{
-       o=new T.InstancedMesh(geom,mat,indices.length);
-       indices.forEach((idx,j)=>o.setMatrixAt(j,M.fromArray(this.transforms,idx*16)));o.computeBoundingSphere()
-      }
-      o.castShadow=!mat.transparent;o.receiveShadow=true;o.name=rec.n;o.userData.original=id;o.userData.placements=indices;
-      node.add(o)
-     }
-    }
-    for(const j of this.planNames.get(id))names.add(d.names[j]);
-    total+=rec.t*indices.length;placed+=indices.length
    }
    let old=new Map(),water;
    const hide=m=>{if(!old.has(m))old.set(m,m.visible);m.visible=false};
@@ -624,13 +713,13 @@ export class InteractiveLake{
    v.scene.add(node);node.updateMatrixWorld(true);
    this.active={v,root:node,old,placed,total,plan,names,site:item?null:b.clone(),bg:v.scene.background,fog:v.scene.fog};
    if(probes)this.active.hall=new Hall(v,node,probes,key);
-   this.light(v,a,b,key,water);
+   this.light(v,a,b,key,water,bundle.mirror);
    this.active.air=!item;
    this.active.dusk=!item&&this.g.spot==='lei';
    if(this.active.air){
     dawnAir(node,true);dawnAir(v.glb,true);
    }
-   if(this.active.dusk)duskGround(true,node,v.glb);
+   if(this.active.dusk)duskGround(true);
    if(!item&&plan.has(2)&&this.mirror&&waveRegion(key)){
     this.active.clock=new LakeTime(v,this.mirror,waveRegion(key),node);
    }
@@ -645,11 +734,11 @@ export class InteractiveLake{
    $('load-state').textContent='精模未载入';this.restore();v.focusSpot(g.spot,true);v.dirty=true;console.warn(err)}}
  }
  plan(spot,key,cam,aim,item,instance){
-  const d=this.model;this.planNames=new Map();const out=new Map();let triangles=0;
+  const d=this.model,out=new Map();out.labels=new Map();let triangles=0;
   const add=([id,j,col,at,n],index=0)=>{
-   if(!out.has(id)){out.set(id,[]);this.planNames.set(id,new Set())}
+   if(!out.has(id)){out.set(id,[]);out.labels.set(id,new Set())}
    if(!out.get(id).includes(at+index)){
-    out.get(id).push(at+index);this.planNames.get(id).add(j);triangles+=d.src[id].t
+    out.get(id).push(at+index);out.labels.get(id).add(j);triangles+=d.src[id].t
    }
   };
   if(item){add(item,instance);return out}
@@ -734,7 +823,7 @@ export class InteractiveLake{
   }
   return out
  }
- light(v,a,b,key,water){
+ light(v,a,b,key,water,mirror){
   const state=this.active;let interior=key.startsWith('G');
   v.scene.background=new T.Color(0xb1c7d6);
   v.scene.fog=new T.FogExp2(0xbccdd0,state.hall?.000412:interior?.0021:state.plan.has(54)&&key!=='item'?.00144:.00072);
@@ -808,7 +897,12 @@ export class InteractiveLake{
    const under=new T.DirectionalLight(0xbbd5d7,.42);
    under.position.set(.96,-1,.17);state.root.add(under)
   }
-  if(water&&water.visible&&key!=='item')this.mirror=new LakeReflection(v,water,key==='G2');
+  if(water&&water.visible&&key!=='item'){
+   if(mirror){
+    mirror.surface=water;mirror.original=water.material;water.material=mirror.mat;
+   }
+   this.mirror=mirror||new LakeReflection(v,water,key==='G2');
+  }else mirror?.dispose();
  }
  before(v){if(this.active&&this.active.v===v){this.active.hall?.update(this.mirror?.surface);this.mirror?.update()}}
  async library(all=false){

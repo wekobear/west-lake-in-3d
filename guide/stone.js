@@ -7,6 +7,7 @@ import {wallLight} from './ripples.js';
 // One sRGB albedo texture, independently baked on both sides in Blender. It holds
 // no sky, shadows or reflections. A failed optional load leaves the source material visible.
 const colourMaps=new Map();
+export const stoneTextures=()=>Array.from(colourMaps.values(),s=>s.image.value);
 function surfaceMap(kind,refresh){
  if(!colourMaps.has(kind)){
   const source=kind==='rail'?'rails.webp':kind==='inside'?'soffit.webp':kind==='edge'?'voussoir.webp':'ashlar.webp';

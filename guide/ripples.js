@@ -19,7 +19,7 @@ const packets=new Map();
 // Both sets are indexed by the same surface and 288 wave times.
 const setting=new URLSearchParams(location.search).get('light');
 const bounce=setting==='trial'?'bridge-light':setting==='soft'?'bridge-base':'bridge-sun';
-function load(zone){
+export function preloadWaves(zone){
  const {name,count}=zone;
  if(!packets.has(name))packets.set(name,Promise.all([
   fetch('./detail/'+name+'-motion.bin').then(r=>{if(!r.ok)throw Error('水面波形不可用');return r.arrayBuffer()}),
@@ -50,11 +50,13 @@ export class LakeTime{
  }
  async load(root){
   try{
-   const {ids,rows,n,tex}=await load(this.zone);
+   const {ids,rows,n,tex}=await preloadWaves(this.zone);
    if(this.closed)return;
    const r=this.reflection,g=r.surface.geometry,mat=r.mat;
    if(g.attributes.position.count!==n||this.view.renderer.capabilities.maxAttributes<9)throw Error('此设备使用静态湖面');
-   if(this.zone.name==='boat'){
+   if(root.userData.rig){
+    this.rig=root.userData.rig;delete root.userData.rig;
+   }else if(this.zone.name==='boat'){
     const {loadMoor}=await import('./moor.js');
     if(this.closed)return;
     const rig=await loadMoor(root);

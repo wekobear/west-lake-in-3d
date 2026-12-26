@@ -137,3 +137,8 @@ body:not(.is-flat) #spotnav{max-width:656px}
  #map-body{grid-template-columns:40% 1fr;grid-template-rows:100%}
  #chart{grid-column:2}
 }
+
+/* Keep the drawing buffer stable while go() changes the hidden reading panel. */
+body.cruising:has(#panel:not([hidden])){--side:0px}
+body.cruising #panel{display:none}
+body.cruising:has(#panel:not([hidden])) #stage{bottom:0;display:block}

@@ -51,11 +51,12 @@ export function batchGuide(root, size=64) {
 // local easting so the camera and its mirror can cull links behind the eye.
 // Vertices and placement identifiers stay shared with the full catalog mesh.
 const strips=new WeakMap();
-export function chainStrips(geometry){
+export async function chainStrips(geometry,checkpoint){
  if(strips.has(geometry))return strips.get(geometry);
  const xyz=geometry.attributes.position,src=geometry.index.array;
  const groups=new Map(),p=new Vector3();
  for(let i=0;i<src.length;i+=3){
+  if(i%24576===0)await checkpoint();
   const key=Math.floor(xyz.getX(src[i])/18);
   let part=groups.get(key);
   if(!part){part={size:0,box:new Box3()};groups.set(key,part)}
@@ -66,6 +67,7 @@ export function chainStrips(geometry){
   part.size=0;
  }
  for(let i=0;i<src.length;i+=3){
+  if(i%24576===0)await checkpoint();
   const part=groups.get(Math.floor(xyz.getX(src[i])/18));
   for(let j=i;j<i+3;j++){
    part.indices[part.size++]=src[j];
