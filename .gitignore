@@ -1,0 +1,10 @@
+.env
+.env.local
+.env.*
+!.env.example
+data/raw/
+scratch/
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
