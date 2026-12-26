@@ -1,4 +1,4 @@
-"""Read-only loopback tour. Local files take precedence over six archival assets."""
+"""Read-only local tour. Local files take precedence over six archival assets."""
 import errno
 import http.server
 import os
@@ -135,10 +135,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    port = int(os.getenv('XH_PORT', '5207'))
-    with LakeServer(('127.0.0.1', port), Handler) as server:
-        url = f'http://127.0.0.1:{port}/'
-        print('西湖入画　' + url + '　按 Ctrl+C 停止', flush=True)
+    port = int(os.getenv('XH_PORT', '5209'))
+    host = os.getenv('XH_HOST', '127.0.0.1')
+    with LakeServer((host, port), Handler) as server:
+        url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{server.server_port}/"
+        print('西湖入画　' + host + '　' + url + '　按 Ctrl+C 停止', flush=True)
         if '--open' in sys.argv:
             webbrowser.open(url)
         try:

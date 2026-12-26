@@ -1,3 +1,4 @@
+import {chainStrips} from './batch.js';
 import {InspectPart} from './pick.js';
 import {dawnAir,duskGround} from './air.js';
 import {LakeTime,waveRegion} from './ripples.js';
@@ -361,7 +362,7 @@ export class InteractiveLake{
   // A single go() may hide and restore the dock before a ResizeObserver fires.
   if(Math.abs(v.camera.aspect-c.clientWidth/c.clientHeight)>1e-6)v.resize()
  }
- sync(){
+ sync(destination){
   let g=this.g,show=g.mode==='three'&&g.spot&&g.route==null;
   $('catalog').hidden=$('walk-in').hidden=g.mode!=='three'||!!g.spot;
   $('near').replaceChildren();$('lens-bar').hidden=!show;this.syncCanvas();
@@ -374,7 +375,7 @@ export class InteractiveLake{
     });b.dataset.cam=key;$('near').append(b)
    }
   }
-  if(show)this.enter('home')
+  if(show)this.enter(destination?.key||'home',null,0,false,destination)
  }
  // At the two indoor camera markers, turn about the actual eye rather than
  // orbiting the far wall. Dolly distance controls the lens, including pinch.
@@ -466,7 +467,7 @@ export class InteractiveLake{
    c.position.copy(v.controls.target).addScaledVector(d,length);
    v.controls.update();c.updateProjectionMatrix();v.dirty=true
  }
- async enter(key,item=null,instance=0,wide=false){
+ async enter(key,item=null,instance=0,wide=false,destination=null){
   const g=this.g,v=g.view;if(!v?.camera||g.mode!=='three'||!g.spot||g.route!=null)return;
   this.stopLook?.();this.followCtl?.stop(false);
   this.inspect.enter(item);
@@ -499,6 +500,7 @@ export class InteractiveLake{
    v.camera.far=this.originalFar;this.size=0;
    v.controls.maxDistance=Math.max(9000,v.radius*3.4);
    v.controls.minDistance=.22;v.controls.maxPolarAngle=Math.PI*.69;v.camera.near=.048;
+   const oldFov=v.camera.fov;
    this.applyLens();
    let a,b,focus=nearCamera(key)?'boat':spot;
    if(item){
@@ -511,10 +513,7 @@ export class InteractiveLake{
     v.controls.maxDistance=Math.max(v.controls.maxDistance,4*radius);v.camera.near=Math.max(.018,radius/1200);
     v.tween=null;v.camera.position.copy(a);v.controls.target.copy(b);this.fitSingle();a.copy(v.camera.position);
    }else if(key==='home'){
-    v.focusSpot(spot,true);
-    a=v.camera.position.clone();b=v.controls.target.clone();
-    if(v.tween){v.camera.position.copy(v.tween.fromPos);v.controls.target.copy(v.tween.fromTgt)}
-    else v.tweenCamera(a,b,650)
+    [a,b]=destination?.pose||v.spotPose(spot);
    }else{
     const c=d.cameras[key];if(!c)return;
     a=new T.Vector3(...c[0]);b=a.clone().addScaledVector(new T.Vector3(...c[1]),c[3]);
@@ -533,7 +532,16 @@ export class InteractiveLake{
      const side=new T.Vector3(-c[1][2],0,c[1][0]).normalize();
      a.addScaledVector(side,G4_SIDE);b.addScaledVector(side,G4_SIDE)
     }
-    v.tween=null;v.camera.position.copy(a);v.controls.target.copy(b)
+   }
+   if(!item){
+    if(destination?.pose)[a,b]=destination.pose;
+    const distance=v.camera.position.distanceTo(a);
+    if(distance>75&&!['G1','G2','G3','G4'].includes(key)){
+     v.tweenCamera(a,b,destination?.duration||Math.min(3250,1050+distance*.59));
+     Object.assign(v.tween,{fromFov:oldFov,toFov:v.camera.fov});
+    }else{
+     v.tween=null;v.camera.position.copy(a);v.controls.target.copy(b);
+    }
    }
    const plan=this.plan(focus,key,a,b,item,instance),keep=new Set([...plan].map(([id])=>d.src[id].file));
    this.restore();this.trim(keep);
@@ -555,21 +563,28 @@ export class InteractiveLake{
    }};
    const [ridge,plants,probes]=await Promise.all([hills,trees,key.startsWith('G')&&v.renderer.capabilities.isWebGL2?hallData():null,...Array.from({length:mobile()?4:5},step)]);
    if(serial!==this.ticket){releaseGroup(ridge);releaseGroup(plants);return}
+   // Keep the overview moving during IO. Swap LOD only on the final approach.
+   while(v.tween&&v.camera.position.distanceTo(a)>180&&serial===this.ticket&&!v.disposed)
+    await new Promise(requestAnimationFrame);
+   if(serial!==this.ticket||v.disposed){releaseGroup(ridge);releaseGroup(plants);return}
    node.add(plants,ridge);
    if(serial!==this.ticket)return;
    let total=0,placed=0;
    for(let [id,indices] of plan){
     const rec=d.src[id];const meshes=this.files.get(rec.file).get(+id);
-    for(const [geom,mat] of meshes){
-     let o;
-     if(indices.length===1){
-      o=new T.Mesh(geom,mat);o.matrix.fromArray(this.transforms,indices[0]*16);o.matrixAutoUpdate=false
-     }else{
-      o=new T.InstancedMesh(geom,mat,indices.length);
-      indices.forEach((idx,j)=>o.setMatrixAt(j,M.fromArray(this.transforms,idx*16)));o.computeBoundingSphere()
+    for(const [original,mat] of meshes){
+     const chunks=!item&&(id===29||id===46)?chainStrips(original):[original];
+     for(const geom of chunks){
+      let o;
+      if(indices.length===1){
+       o=new T.Mesh(geom,mat);o.matrix.fromArray(this.transforms,indices[0]*16);o.matrixAutoUpdate=false
+      }else{
+       o=new T.InstancedMesh(geom,mat,indices.length);
+       indices.forEach((idx,j)=>o.setMatrixAt(j,M.fromArray(this.transforms,idx*16)));o.computeBoundingSphere()
+      }
+      o.castShadow=!mat.transparent;o.receiveShadow=true;o.name=rec.n;o.userData.original=id;o.userData.placements=indices;
+      node.add(o)
      }
-     o.castShadow=!mat.transparent;o.receiveShadow=true;o.name=rec.n;o.userData.original=id;o.userData.placements=indices;
-     node.add(o)
     }
     for(const j of this.planNames.get(id))names.add(d.names[j]);
     total+=rec.t*indices.length;placed+=indices.length

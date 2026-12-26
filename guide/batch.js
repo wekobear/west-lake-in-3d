@@ -1,7 +1,7 @@
 // Three.js r160. Call once after setting terrain colors in ThreeView.loadGLB.
 // Static guide only. Existing mesh objects are retained for exact CPU hit tests,
 // labels, and scene queries. Only the render pass uses instanced geometry.
-import {InstancedMesh, Matrix4, Vector3} from 'three';
+import {Box3, BufferAttribute, BufferGeometry, Sphere, InstancedMesh, Matrix4, Vector3} from 'three';
 
 export function batchGuide(root, size=64) {
   if (root.userData.batched) return root.userData.batched;
@@ -45,4 +45,42 @@ export function batchGuide(root, size=64) {
   }
   root.updateWorldMatrix(true,true);
   return root.userData.batched={original,replaced,batches,after:original-replaced+batches};
+}
+
+// The two long causeway chains span 150 and 830 m. Split only their indices by
+// local easting so the camera and its mirror can cull links behind the eye.
+// Vertices and placement identifiers stay shared with the full catalog mesh.
+const strips=new WeakMap();
+export function chainStrips(geometry){
+ if(strips.has(geometry))return strips.get(geometry);
+ const xyz=geometry.attributes.position,src=geometry.index.array;
+ const groups=new Map(),p=new Vector3();
+ for(let i=0;i<src.length;i+=3){
+  const key=Math.floor(xyz.getX(src[i])/18);
+  let part=groups.get(key);
+  if(!part){part={size:0,box:new Box3()};groups.set(key,part)}
+  part.size+=3;
+ }
+ for(const part of groups.values()){
+  part.indices=new src.constructor(part.size);
+  part.size=0;
+ }
+ for(let i=0;i<src.length;i+=3){
+  const part=groups.get(Math.floor(xyz.getX(src[i])/18));
+  for(let j=i;j<i+3;j++){
+   part.indices[part.size++]=src[j];
+   part.box.expandByPoint(p.fromBufferAttribute(xyz,src[j]));
+  }
+ }
+ const chunks=[];
+ for(const {indices,box} of groups.values()){
+  const g=new BufferGeometry();
+  for(const [name,attr] of Object.entries(geometry.attributes))g.setAttribute(name,attr);
+  g.setIndex(new BufferAttribute(indices,1));
+  g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new Sphere());
+  chunks.push(g);
+ }
+ geometry.addEventListener('dispose',()=>{for(const g of chunks)g.dispose();strips.delete(geometry)});
+ strips.set(geometry,chunks);
+ return chunks;
 }

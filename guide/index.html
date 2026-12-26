@@ -11,6 +11,7 @@
 <link rel="modulepreload" href="./detail.js">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./detail.css">
+<link rel="stylesheet" href="./tour.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a63a2b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f6f1e5' font-family='Songti SC,serif'%3E湖%3C/text%3E%3C/svg%3E">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -56,7 +57,15 @@
         <button id="expand" aria-label="展开三维画面" aria-pressed="false" title="展开三维画面">展开</button>
       </div>
     </div>
-    <div id="north3d" aria-hidden="true"><i id="north-needle">▲</i><b>北</b></div>
+    <nav id="rail" aria-label="三维视角">
+      <button id="north3d" title="回正北" aria-label="回正北"><i id="north-needle"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2 20 22 14 18 8 22Z"/></svg></i><b>北</b></button>
+      <button id="bird" title="俯视全景" aria-label="俯视全景"><svg viewBox="0 0 24 24"><path d="m2 10 10-6 10 6-10 6zM3 15l9 5 9-5"/></svg></button>
+      <button id="orbit" title="环湖视角" aria-label="环湖视角"><svg viewBox="0 0 24 24"><path d="M3 14C-2 7 20 4 22 11c1 5-9 8-16 6m4-3-4 3 4 3M12 2v4m0 5v2"/></svg></button>
+      <button id="shore" title="贴水近景" aria-label="贴水近景"><svg viewBox="0 0 24 24"><path d="M2 14q3 2 5 0t5 0 5 0 5 0M2 19q3 2 5 0t5 0 5 0 5 0M6 10a6 6 0 0 1 12 0"/></svg></button>
+      <button id="cruise" title="全景航拍巡游" aria-label="全景航拍巡游" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 6 12 10 21 6l-9 15zM12 10v11M2 2l10 4 10-4"/></svg><small>巡游</small></button>
+      <button id="quality" aria-label="切换画质">高清</button>
+    </nav>
+    <div id="chapter" hidden aria-live="polite"><small></small><strong></strong><button id="land">退出巡游</button></div>
   </div>
 
   <!-- 静态 SVG 底图层（无 WebGL / 无 GLB / ?flat=1 时） -->
@@ -75,15 +84,18 @@
     <button data-hour="dawn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h16M6 17h11M9 21h6M7 13a5 5 0 0110 0M12 3v2M4 6l2 2m12 0 2-2"/></svg>晨雾</button>
     <button data-hour="noon" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>晴昼</button>
     <button data-hour="dusk" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16h20M6 16a6 6 0 1112 0M6 20h12M12 2v2M4 7l1 1m14 0 1-1"/></svg>夕照</button>
+    <button data-hour="rain" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 4 4 0 0 1 2 8M8 14l-2 5m7-5-2 6m7-3-2 4"/></svg>烟雨</button>
+    <button data-hour="night" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3a9 9 0 1 0 8 11A9 9 0 0 1 13 3ZM18 3v5m-2-2h5"/></svg>华灯</button>
   </nav>
 
   <!-- 右上视图控件 -->
   <nav id="viewnav" aria-label="视图">
+    <button id="map-open" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg><span>游览</span>地图</button>
     <button id="walk-in" hidden aria-haspopup="dialog">近看<span>五景</span></button>
     <button id="catalog" aria-haspopup="dialog">图鉴</button>
     <button id="btn-film" aria-haspopup="dialog"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8 3 15Z"/></svg><span>60 秒</span>漫游</button>
     <button id="btn-flat" class="ghost-btn" title="切换静态底图" aria-pressed="false">底图</button>
-    <button id="btn-north" class="ghost-btn" title="回到北向俯瞰">全湖</button>
+    <button id="btn-north" class="ghost-btn" title="返回全湖">全湖</button>
   </nav>
 
   <!-- 底部景名导航 -->
@@ -96,6 +108,22 @@
     <button class="spot-btn" data-spot="san"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2L9 8h6l-3-3M10 8v2a4 4 0 104 0V8M4 19h16M7 22h10M12 13v1M3 12h3m12 0h3"/></svg>三潭印月</button>
     <button class="spot-btn" data-spot="lei"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3l-7 4h14l-7-4M8 9v2l-4 3h16l-4-3V9M8 14v3l-5 3h18l-5-3v-3"/></svg>雷峰夕照</button>
   </nav>
+
+  <button id="map-back" hidden>↶ 返回原位</button>
+  <dialog id="atlas" aria-labelledby="map-title">
+    <form method="dialog"><h2 id="map-title">游览地图</h2><button id="map-close" aria-label="关闭游览地图">×</button></form>
+    <div id="map-tools">
+      <input type="search" id="query" placeholder="搜索景点、桥梁或游线" aria-label="搜索游览地图">
+      <div id="categories" role="group" aria-label="地图分类"></div>
+    </div>
+    <div id="map-body">
+      <div id="map-list" aria-label="匹配地点"></div>
+      <div id="chart"><div id="lake-map">
+        <svg viewBox="-2550 -2430 4890 4640" aria-hidden="true"></svg>
+        <div id="marks"></div>
+      </div><span id="map-caption"></span></div>
+    </div>
+  </dialog>
 
   <!-- 信息卷轴 -->
   <aside id="panel" hidden aria-label="景点介绍">

@@ -1,5 +1,7 @@
 import {bindDialogs} from './focus.js';
-import {Daylight} from './sky.js';
+import {Excursion} from './tour.js';
+import {addRegion} from './city.js';
+import {Daylight,weather} from './sky.js';
 import {basinLayer} from './basin.js';
 /*!
  * 西湖入画 · 湖山志 R63
@@ -99,9 +101,16 @@ class Guide {
     this.route = null;         // 当前选中的路线序号
     this.forceFlat = new URLSearchParams(location.search).get('flat') === '1';
     this.hour='auto';
+    this.high=innerWidth>960;
+    try {
+      const saved=localStorage.getItem('westlake.hour');
+      if([...$('#hours').children].some(b=>b.dataset.hour===saved))this.hour=saved;
+    } catch {}
+    for(const choice of $('#hours').children)choice.setAttribute('aria-pressed',String(choice.dataset.hour===this.hour));
     this.bindChrome();
     mountCinema(this);
     this.assets=new InteractiveLake(this);
+    this.trip=new Excursion(this);
     bindDialogs();
   }
 
@@ -133,6 +142,7 @@ class Guide {
       const b=e.target.closest('button');
       if(!b)return;
       this.hour=b.dataset.hour;
+      try{localStorage.setItem('westlake.hour',this.hour)}catch{}
       for(const choice of $('#hours').children)choice.setAttribute('aria-pressed',String(choice===b));
     });
     $('#fold').onclick=()=>this.fold(!$('#panel').classList.contains('folded'));
@@ -236,7 +246,7 @@ class Guide {
     this.assets.sync();
   }
 
-  go(id, fromPanel = false) {
+  go(id, fromPanel = false, destination = null) {
     if (!this.view) return;
     const panel = $('#panel');
     // Move focus before folding or hiding the focused subtree. A pointer
@@ -259,7 +269,7 @@ class Guide {
       this.view.clearRoute();
     }
     this.syncNav();
-    this.assets.sync();if(!this.spot||this.mode!=='three')this.assets.remember();
+    this.assets.sync(destination);if(!this.spot||this.mode!=='three')this.assets.remember();
   }
 
   selectRoute(idx) {
@@ -360,8 +370,8 @@ class ThreeView {
     this.occlTimer = 0;
     this.disposed = false;
     this.groundCache = new Map();
-    this.overviewAz = THREE.MathUtils.degToRad(-5);  // 南偏东
-    this.overviewEl = THREE.MathUtils.degToRad(56);  // 俯角
+    this.overviewAz = THREE.MathUtils.degToRad(-36);
+    this.overviewEl = THREE.MathUtils.degToRad(24.7);
 
     this.initRenderer();
     this.initScene();
@@ -372,7 +382,7 @@ class ThreeView {
 
   initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.guide.high?2:1.35));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.onResize = () => {
@@ -427,7 +437,10 @@ class ThreeView {
     });
     this.controls.target.copy(this.center);
     this.controls.addEventListener('change',()=>{this.dirty=true;});
-    this.controls.addEventListener('start', () => { this.tween = null; });
+    this.controls.addEventListener('start', () => {
+      this.tween=null;
+      this.guide.trip.stop();
+    });
 
     this.raycaster = new THREE.Raycaster();
     this.hitSpheres = [];
@@ -524,9 +537,20 @@ class ThreeView {
           mesh.material.color.setRGB(1,1,1);mesh.material.vertexColors=true;mesh.material.needsUpdate=true;
         });
         this.batchStats=batchGuide(this.glb);
-        this.scene.add(this.glb);this.basin=basinLayer(this);this.dirty=true;
+        this.scene.add(this.glb);
+        // Omit subpixel detail in both passes, keeping the original mesh available for picking.
+        this.small=[];
+        this.glb.traverseVisible(m=>{
+          if(!m.isMesh)return;
+          if(!m.boundingSphere&&!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();
+          const r=(m.boundingSphere||m.geometry.boundingSphere).radius*m.matrixWorld.getMaxScaleOnAxis();
+          if(r<75)this.small.push([m,r,m.layers.mask]);
+        });
+        this.dirty=true;
         this.groundCache.clear();
-        resolve(gltf);
+        addRegion(this).then(()=>{
+          if(!this.disposed)this.basin=basinLayer(this);
+        }).catch(err=>console.warn('杭州区域层不可用，保留原始全湖',err)).finally(()=>resolve(gltf));
       }, onProgress, (err) => reject(err || new Error('GLB 加载失败')));
     });
   }
@@ -570,8 +594,12 @@ class ThreeView {
 
   tweenCamera(toPos, toTarget, dur = 1600) {
     if (REDUCED) dur = 1;
+    const span=toPos.distanceTo(this.camera.position);
+    const rise=span>95?Math.min(820,span*.26):0;
+    const drift=new THREE.Vector3(toPos.z-this.camera.position.z,0,this.camera.position.x-toPos.x).normalize().multiplyScalar(rise*.4);
+    drift.y=rise;
     this.dirty=true;this.tween = {
-      t0: performance.now(), dur,
+      t0: performance.now(), dur, drift,
       fromPos: this.camera.position.clone(), toPos: toPos.clone(),
       fromTgt: this.controls.target.clone(), toTgt: toTarget.clone(),
     };
@@ -581,9 +609,15 @@ class ThreeView {
     const tw = this.tween;
     if (!tw) return;
     const k = clamp((now - tw.t0) / tw.dur, 0, 1);
-    const e = easeInOut(k);
-    this.camera.position.lerpVectors(tw.fromPos, tw.toPos, e);
+    const e = k*k*(3-2*k);
+    // Quadratic Bézier: the rising arc has zero velocity at both ends.
+    this.camera.position.lerpVectors(tw.fromPos,tw.toPos,e).addScaledVector(tw.drift,4*e*(1-e));
     this.controls.target.lerpVectors(tw.fromTgt, tw.toTgt, e);
+    if(tw.fromFov!=null){
+      if(k===1)this.camera.near=.048;
+      this.camera.fov=THREE.MathUtils.lerp(tw.fromFov,tw.toFov,e);
+      this.camera.updateProjectionMatrix();
+    }
     if (k >= 1) this.tween = null;
   }
 
@@ -609,7 +643,7 @@ class ThreeView {
     return gy;
   }
 
-  focusSpot(id, instant = false) {
+  spotPose(id) {
     const p = viewSpot(this.guide.data,id);
     if (!p) return;
     const pos = toThree(p);
@@ -622,6 +656,11 @@ class ThreeView {
     const camPos = anchor ? anchor.getWorldPosition(new THREE.Vector3()) : target.clone()
       .add(dir.clone().multiplyScalar(dist * Math.cos(el)))
       .add(new THREE.Vector3(0, dist * Math.sin(el), 0));
+    return [camPos,target];
+  }
+
+  focusSpot(id,instant=false) {
+    const [camPos,target]=this.spotPose(id);
     this.clearRoute();
     this.syncTagActive(id);this.dirty=true;
     if (instant) { this.camera.position.copy(camPos); this.controls.target.copy(target); }
@@ -631,9 +670,10 @@ class ThreeView {
   overview(instant = false) {
     this.clearRoute();
     this.syncTagActive(null);this.dirty=true;
-    const target = this.center.clone();
-    const dist = this.fitDistance();
-    const { overviewAz: az, overviewEl: el } = this;
+    const portrait=this.camera.aspect<1;
+    const target = new THREE.Vector3(portrait?-80:50,0,-200);
+    const dist = portrait?Math.min(10300,3730/this.camera.aspect):4000;
+    const az=portrait?-.31:this.overviewAz,el=portrait?.91:this.overviewEl;
     const camPos = target.clone().add(new THREE.Vector3(
       Math.sin(az) * dist * Math.cos(el),
       dist * Math.sin(el),
@@ -779,28 +819,41 @@ class ThreeView {
     this.clock = new THREE.Clock();
     const tmp = new THREE.Vector3();
     const camDir = new THREE.Vector3();
-    let lastOccl = 0;
+
 
     const loop = (now) => {
       if (this.disposed) return;
       this.raf = requestAnimationFrame(loop);
       const follow=this.guide.assets.followCtl;
-      if(!follow?.state){this.stepTween(now);this.controls.update()}
+      if(this.tween?.fromFov!=null){
+        const near=Math.max(.048,Math.min(2,this.camera.position.y/320));
+        if(this.camera.near!==near){this.camera.near=near;this.camera.updateProjectionMatrix()}
+      }
+      if(!follow?.state){
+        this.stepTween(now);this.guide.trip.frame(now);
+        this.controls.update();
+      }
       const waterClock=this.guide.assets.active?.clock;
-      if(document.hidden || document.querySelector('dialog[open]')){
+      if(document.hidden || document.querySelector('dialog[open]:not(#atlas)')){
         if(waterClock)waterClock.last=0;
         if(follow?.state)follow.state.last=0;
         this.dirty=true;return
       }
       if(follow?.state)follow.frame(this,now);else waterClock?.tick(now);
       // Keep the preceding completed frame until the new draw list is ready.
-      if(this.guide.assets.pendingView&&this.painted)return;
-      this.daylight.update(now,this.guide.assets.active);
+      if(this.guide.assets.pendingView&&this.painted&&!this.tween)return;
+      const active=this.guide.assets.active;
+      this.daylight.update(now,active);
+      if(!REDUCED&&(!active||weather.value.x>0)){
+        weather.value.z=now*.001;this.dirty=true;
+      }
+      this.region?.update(active,this.guide.high);
       if(!this.dirty&&!this.tween)return;
       this.dirty=false;
       // 景名题签投影
       const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
       this.camera.getWorldDirection(camDir);
+      const shown=[];
       Object.values(this.labelEls).forEach(({ el, pos }) => {
         tmp.copy(pos).sub(this.camera.position);
         const dist = tmp.length();
@@ -810,8 +863,11 @@ class ThreeView {
         tmp.copy(pos).project(this.camera);
         el.style.left = `${((tmp.x * 0.5 + 0.5) * w).toFixed(1)}px`;
         el.style.top = `${((-tmp.y * 0.5 + 0.5) * h).toFixed(1)}px`;
-        const near = clamp(1.6 - dist / (this.radius * 1.6), 0.45, 1);
-        const muted=Boolean(this.guide.spot);
+        const x=(tmp.x*.5+.5)*w,y=(.5-tmp.y*.5)*h;
+        const muted=Boolean(this.guide.spot)||!!this.guide.trip.playing||dist<480||
+          x<44||x>w-72||y<(w<960?152:125)||y>h-89||
+          shown.some(([a,b])=>Math.abs(x-a)<98&&Math.abs(y-b)<49);
+        if(!muted)shown.push([x,y]);
         el.style.opacity=muted?'0':'1';el.style.pointerEvents=muted?'none':'auto';el.tabIndex=muted?-1:0;
       });
 
@@ -842,23 +898,16 @@ class ThreeView {
         el.style.opacity = 1;
       });
 
-      // 遮挡检测（低频）
-      if (!this.guide.spot && now - lastOccl > 260) {
-        lastOccl = now;
-        Object.values(this.labelEls).forEach(({ el, pos }) => {
-          if (el.classList.contains('hidden')) return;
-          const dir = pos.clone().sub(this.camera.position);
-          const dist = dir.length();
-          this.raycaster.set(this.camera.position, dir.normalize());
-          this.raycaster.far = dist - 6;
-          const hits = this.glb ? this.raycaster.intersectObject(this.glb, true) : [];
-          el.classList.toggle('dim', hits.length > 0);
-        });
+      const cutoff=active?0:Math.min(42,Math.floor(this.camera.position.y/66)*2);
+      if(this.small&&this.cutoff!==cutoff){
+        this.cutoff=cutoff;
+        for(const [mesh,r,mask] of this.small)mesh.layers.mask=r<cutoff?0:mask;
       }
-
       this.guide.assets.before(this);
-      this.basin?.paint(!this.guide.assets.active);
+      this.basin?.paint(!active);
+
       try {
+        this.basin?.reflect(now,this.guide.high);
         this.renderer.render(this.scene, this.camera);
         this.painted=true;
       }
@@ -872,7 +921,7 @@ class ThreeView {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
     this.clearRoute();
-    this.basin?.dispose();this.controls && this.controls.dispose();
+    this.region?.dispose();this.basin?.dispose();this.controls && this.controls.dispose();
     this.scene && this.scene.traverse((o) => {
       if(o.isInstancedMesh)o.dispose();
       if (o.geometry) o.geometry.dispose();

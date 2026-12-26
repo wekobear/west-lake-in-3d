@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {season,sunlight} from './sky.js';
+import {season,sunlight,weather} from './sky.js';
 // The only receiving surface is the Blender GLB's lake. A mirrored pass is rebuilt when orbit or geometry changes.
 export class LakeReflection{
  constructor(v,water,terrace=false){
@@ -9,7 +9,7 @@ export class LakeReflection{
   this.projection=new T.Matrix4();
   this.mat=new T.ShaderMaterial({
     defines:terrace?{TERRACE_VIEW:1}:{},
-    uniforms:{skyTime:season,skyDir:sunlight,
+    uniforms:{weather,skyTime:season,skyDir:sunlight,
      towers:{value:v.guide.data.towers.map(([x,y])=>new T.Vector2(x,-y))},
      vessel:{value:new T.Vector4(529.576,-1540.185,.594,-.805)},mirror:{value:this.rt.texture},clip:{value:this.projection}},
     side:T.DoubleSide,
@@ -37,7 +37,7 @@ export class LakeReflection{
                   +energy.z*(tensor(key4.yz)+tensor(key5.yz));
      #endif
      point=w.xyz;reflected=clip*w;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:`uniform vec3 skyTime,skyDir;
+    fragmentShader:rainGLSL+`uniform vec3 skyTime,skyDir;
     uniform vec2 towers[3];
     uniform vec4 vessel;
     uniform mat4 clip; uniform mat4 projectionMatrix; uniform sampler2D mirror; varying vec3 point; varying vec4 reflected;
@@ -173,6 +173,8 @@ export class LakeReflection{
       // Integrate wavelengths below one pixel into the reflection lobe rather
       // than letting them alias. Distances and wave vectors are in scene metres.
       float pixelSpan=length(fwidth(q));
+      vec2 rings=rainSlope(point.xz);
+      a+=rings.x*1.8;b+=rings.y*1.8;
       float resolved=1.-smoothstep(.052,.27,pixelSpan);
       float nearBand=1.-smoothstep(.018,.09,pixelSpan);
       float gravityBand=1.-smoothstep(.18,1.1,pixelSpan);
@@ -305,7 +307,10 @@ export class LakeReflection{
       water+=sky*reflectedLight*(.127-.03*incidence);
       vec3 halo=mat3(vec3(.77,.696,.545),vec3(.52,.712,.79),vec3(.91,.427,.177))*skyTime;
       float sunpath=pow(max(0.,dot(reflect(-eye,filmNormal),skyDir)),72.);
-      water+=halo*(sunpath*.38+.012)*(.23+.77*shade);
+      water+=halo*(sunpath*.38+.012)*(.23+.77*shade)*(1.-weather.x)*(1.-weather.y);
+      water+=.018*length(rings);
+      halo=mix(mix(halo,vec3(.34,.46,.51),weather.x),vec3(.018,.034,.076),weather.y);
+      water=mix(water,water*vec3(.43,.62,.94)+vec3(.015,.008,.001)*shade,weather.y);
       // Near the mirrored horizon, retain a dark bank at its true
       // contact line; the broader sky lobe belongs on the open water.
       float distanceHaze=.15*farWater*mix(.52,1.,shade);
@@ -319,20 +324,49 @@ export class LakeReflection{
   water.material=this.mat;this.count=0;
  }
  update(){
-  const {scene,camera,renderer}=this.v;if(camera.position.y<.2)return;
-  const c=this.eye;c.position.copy(camera.position);c.position.y*=-1;
-  const dir=camera.getWorldDirection(new T.Vector3());dir.y*=-1;
-  const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion);up.y*=-1;c.up.copy(up);
-  c.lookAt(dir.add(c.position));c.projectionMatrix.copy(camera.projectionMatrix);c.updateMatrixWorld();
-  this.projection.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
-  const old=renderer.getRenderTarget(),planes=renderer.clippingPlanes;
-  this.surface.visible=false;
-  try{
-   renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),.012)];
-   renderer.setRenderTarget(this.rt);renderer.render(scene,c);this.count++
-  }finally{
-   renderer.clippingPlanes=planes;renderer.setRenderTarget(old);this.surface.visible=true;
-  }
+  // Reproject the last mirror in world coordinates during slow moving shots.
+  // Keep real-time updates on fast turns, light changes and the final frame.
+  const {camera,guide,daylight}=this.v, now=performance.now();
+  const capture=guide.trip.playing||guide.assets.active?.clock?.running;
+  const step=guide.high?82:116;
+  if(capture&&this.count&&now-this.last<step&&!daylight.duration&&this.hour===daylight.id&&
+     this.pos.distanceToSquared(camera.position)<Math.max(.022,camera.position.y**2*.004)&&
+     this.rotation.angleTo(camera.quaternion)<.043&&this.fov===camera.fov&&this.aspect===camera.aspect)return;
+  reflectScene(this);
+  this.last=now;this.hour=daylight.id;this.fov=camera.fov;this.aspect=camera.aspect;
+  this.pos??=new T.Vector3();this.rotation??=new T.Quaternion();
+  this.pos.copy(camera.position);this.rotation.copy(camera.quaternion);
  }
  dispose(){this.surface.material=this.original;this.rt.dispose();this.mat.dispose()}
 }
+
+export function reflectScene(pass){
+  const {scene,camera,renderer}=pass.v;if(camera.position.y<.2)return;
+  const c=pass.eye;c.position.copy(camera.position);c.position.y*=-1;
+  const dir=camera.getWorldDirection(new T.Vector3());dir.y*=-1;
+  const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion);up.y*=-1;c.up.copy(up);
+  c.lookAt(dir.add(c.position));c.projectionMatrix.copy(camera.projectionMatrix);c.updateMatrixWorld();
+  pass.projection.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
+  const old=renderer.getRenderTarget(),planes=renderer.clippingPlanes;
+  pass.surface.visible=false;
+  try{
+   renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),.012)];
+   renderer.setRenderTarget(pass.rt);renderer.render(scene,c);pass.count++
+  }finally{
+   renderer.clippingPlanes=planes;renderer.setRenderTarget(old);pass.surface.visible=true;
+  }
+ }
+
+
+// A staggered ring in each rain cell, with a random phase and radial derivative.
+export const rainGLSL=`
+ uniform vec3 weather;
+ vec2 rainSlope(vec2 point){
+  vec2 p=point*2.65;
+  float resolved=1.-smoothstep(.19,1.1,length(fwidth(p)));
+  if(weather.x<.002||resolved==0.)return vec2(0.);
+  vec2 uv=fract(p)-.5;
+  float phase=fract(dot(fract(floor(p)*vec2(.329,.177)),vec2(17.57,29.13)) + weather.z*1.36);
+  float r=length(uv),dr=r-.47*phase;
+  return weather.x*resolved*uv/max(.02,r)*sin(dr*85.)*exp(-dr*dr*350.)*(1.-phase);
+ }`;

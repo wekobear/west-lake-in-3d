@@ -1,4 +1,4 @@
-# R63 本地核验
+# 西湖入画 v0.2.0 本地核验
 
 在仓库根目录操作。需要已挂载的 R62 导览目录、Python 3.10 以上、Node.js、Google Chrome 和可从 Node 加载的 Playwright。本机使用 Apple Silicon 与 Chrome 的 Metal 后端。浏览器运行时无需 CDN。若已有 Playwright，直接使用已有模块路径。缺少时可仅在忽略目录下安装测试工具。
 
@@ -9,10 +9,13 @@ export NODE_PATH="$PWD/scratch/browser/node_modules"
 
 ## 本地候选
 
-服务和测试共用 `XH_PORT`，默认值为 5207。若已有预览在运行，在两个终端分别设置相同的空闲端口，例如 `export XH_PORT=56055`。在第一个终端运行 `python3 -B guide/local.py`，在另一个终端依次执行以下检查。测试结束后仅停止本次启动的服务。所有测量、截图及页面状态放在 `scratch/r63-compare/`，同名结果会更新。
+服务和测试共用 `XH_PORT`，默认值为 5209。若已有预览在运行，在两个终端分别设置相同的空闲端口，例如 `export XH_PORT=56055`。在第一个终端运行 `python3 -B guide/local.py`，在另一个终端依次执行以下检查。测试结束后仅停止本次启动的服务。原导览回归测量、截图及页面状态放在 `scratch/r63-compare/`，同名结果会更新。
 
 ```sh
+python3 -B tests/pack.py
 python3 -B tests/assets.py
+node tests/v020.cjs
+node tests/cruise.cjs
 node tests/panel.cjs
 node tests/tour.cjs
 node tests/links.cjs
@@ -22,6 +25,9 @@ node tests/capture.cjs R63
 node tests/load.cjs R63
 ```
 
+- `pack.py` 检查数据包长度、多边形内外环、三角形朝向、建筑分类、远景覆盖和四个林冠区域。另在两个系统分配的临时端口检查默认回环和显式全网卡绑定以及分段读取，结束自动关闭。
+- `v020.cjs` 在四视口用 Chrome Metal、DPR 1、常规动效实测全湖加载、五种天气时辰、刷新、画质、三种视角、指北、地图搜索分类和高亮、键盘循环、回焦、路线与地标跳转、返回原位、三种巡游接管及近景。加载时间从导航到全湖地表与区域包就绪、开屏消失再等两帧并调用 GL finish。帧率按 3 秒内主相机渲染提交的首末时间计算，单独统计常态与移动，不计镜像，不清理系统磁盘缓存。用 `node tests/v020.cjs 844` 可只跑一种高度。避免同时运行其他图形测试。
+- `cruise.cjs` 在 1440 × 900 实时跑完九段，记录实际机位和每段停留时的提交帧率。两项新增浏览器测试的截图和 JSON 在 `scratch/v020-shots/`，仅在本地保留。
 - `assets.py` 检查归档映射、本地优先、自定义路径、穿越与符号链接、GET/HEAD、Range、缓存和史料摘要。逐一校验 109 个 GLB 的文件头及声明长度，不全量解码。
 - `panel.cjs` 在四视口的三维及静态模式验证关面板后焦点归位及后续 Tab 顺序，另测短屏切景首次展开回顶。两种手机尺寸下逐条选中十条游线，检查直径 44 CSS 像素内的整数坐标和 64 个圆周点，再用触摸事件验证圆心和三处已知问题点能退出路线。
 - `models.cjs` 关闭浏览器 HTTP 缓存，逐包用导览自身的加载器解析全部 GLB，检查 531 个网格的归属、索引面数、包围球、材质和矩阵总长度。此项会从映像读取约 1.07 GB，不导出二进制文件。
@@ -36,7 +42,7 @@ node tests/load.cjs R63
 
 ```sh
 export WESTLAKE_ARCHIVE_GUIDE='/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide'
-XH_PORT="${XH_PORT:-5207}" python3 -B "$WESTLAKE_ARCHIVE_GUIDE/local.py"
+XH_PORT="${XH_PORT:-5209}" python3 -B "$WESTLAKE_ARCHIVE_GUIDE/local.py"
 ```
 
 在另一个终端运行 `node tests/capture.cjs R62` 和 `node tests/load.cjs R62`。关闭原服务，按上面的候选步骤采集 R63。两版均使用 1440×900、390×844、DPR 1 和减弱动态效果。运行 `python3 -B tests/compare.py` 逐项比对视角、画布尺寸、摆放数和页面宽度，再打开 `scratch/r63-compare/index.html` 目视核对 22 对画面。点击单幅图可看原尺寸。

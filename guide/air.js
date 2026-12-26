@@ -1,4 +1,4 @@
-import {season,sunlight} from './sky.js';
+import {season,sunlight,weather} from './sky.js';
 import {TextureLoader,SRGBColorSpace} from 'three';
 
 // Scalar visibility, not surface colour. Rasterised from lake.glb and the
@@ -95,14 +95,14 @@ export function dawnAir(root,enabled){
     if(!s.vertexShader.includes('#include <fog_vertex>')||
        !s.fragmentShader.includes('#include <fog_fragment>')||
        !s.fragmentShader.includes('#include <tonemapping_fragment>'))return;
-    Object.assign(s.uniforms,{dawnEnabled:active,airMix:season,airSun:sunlight});
+    Object.assign(s.uniforms,{dawnEnabled:active,airMix:season,airSun:sunlight,skyWeather:weather});
     if(ground||plaster)dawnGround(s,plaster,lawn);
 
     s.vertexShader='varying vec3 sightLine;\n'+s.vertexShader.replace('#include <fog_vertex>',`
      #include <fog_vertex>
      sightLine=mvPosition.xyz*mat3(viewMatrix);
     `);
-    s.fragmentShader='varying vec3 sightLine;uniform bool dawnEnabled;uniform vec3 airMix,airSun;\n'+s.fragmentShader
+    s.fragmentShader='varying vec3 sightLine;uniform bool dawnEnabled;uniform vec3 airMix,airSun,skyWeather;\n'+s.fragmentShader
     .replace('#include <fog_fragment>',`
      if(!dawnEnabled){
       #include <fog_fragment>
@@ -121,6 +121,22 @@ export function dawnAir(root,enabled){
       sky+=pow(facing,8.)*vec3(.215,.117,.036);
       // Mist thickens just above water. Keep a trace of the higher ridges.
       float veil=coeff*path+.18*(airMix.x+.42*airMix.z)*exp(-9.*h)*smoothstep(60.,520.,path);
+      // Model-space architectural lighting stays registered in the reflected pass.
+      if(skyWeather.y>.001){
+       vec3 site=cameraPosition+sightLine;
+       float radius=distance(site.xz,vec2(482.67,1232.05));
+       float tower=(1.-smoothstep(19.,26.,radius))*smoothstep(25.,35.,site.y);
+       float eaves=pow(.5+.5*cos((site.y-38.)*.7854),7.);
+       float arch=1.-smoothstep(26.,58.,distance(site.xz,vec2(676.67,-1762.72)));
+       float hall=1.-smoothstep(18.,34.,distance(site.xz,vec2(-19.,-876.)));
+       vec3 face=normalize(cross(dFdx(sightLine),dFdy(sightLine)));
+       float wash=.33+.67*max(0.,dot(face,normalize(vec3(.52,-.26,.83))));
+       float grain=clamp(dot(diffuseColor.rgb,vec3(.9,1.7,.55)),.10,1.);
+       float lights=tower*(.056+.55*eaves)+arch*.15+hall*.12;
+       gl_FragColor.rgb+=vec3(1.,.48,.162)*lights*skyWeather.y*wash*(.3+grain);
+      }
+      sky=mix(mix(sky,vec3(.36,.484,.52),skyWeather.x),vec3(.015,.033,.074),skyWeather.y);
+      veil*=1.+.78*skyWeather.x-.25*skyWeather.y;
       gl_FragColor.rgb=mix(sky,gl_FragColor.rgb,exp(-veil));
      }
      #endif
