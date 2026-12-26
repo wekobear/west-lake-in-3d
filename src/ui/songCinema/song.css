@@ -67,9 +67,10 @@ button:focus-visible, .clock:focus-within {
 }
 /* Share the same insets and physical clearance between every open surface. */
 .dock, #sky, #scenery, .caption, .notice {
-  --dock-height: 64px;
-  --head-height: 56px;
-  --gap: 14px;
+  --dock-height: 54px;
+  --head-height: 46px;
+  --gap: 12px;
+  --bar-width: min(374px, 100cqw - 2 * var(--edge));
   --above: calc(var(--bottom) + var(--dock-height) + var(--gap));
   --ceiling: calc(var(--top) + var(--head-height) + var(--gap));
   --available: calc(100cqh - var(--ceiling) - var(--above));
@@ -81,24 +82,29 @@ button:focus-visible, .clock:focus-within {
   overscroll-behavior: contain;
 }
 .mark, .top, .dock, .caption, .sheet, .notice { position: absolute; }
+.mark, .top, #sky {
+  --mark-width: 43px;
+  --beside-mark: calc(100% - 2 * var(--edge) - var(--mark-width) - 12px);
+}
 .mark {
   left: var(--edge);
   top: var(--top);
-  width: 66px;
-  padding: 16px 0;
+  width: var(--mark-width);
+  padding: 10px 0;
   display: grid;
   justify-items: center;
-  gap: 15px;
+  gap: 6px;
   border-radius: 3px;
   outline: 1px solid #ad8b534f;
-  outline-offset: -6px;
+  outline-offset: -4px;
   animation: unroll .85s cubic-bezier(.2,.7,.2,1);
 }
+.mark svg { width: 26px; height: 14px; }
 .mark strong {
   writing-mode: vertical-rl;
-  font: 600 29px/1 var(--song);
-  letter-spacing: .18em;
-  margin-bottom: -.18em;
+  font: 600 21px/1 var(--song);
+  letter-spacing: .11em;
+  margin-bottom: -.11em;
 }
 .mark span {
   writing-mode: vertical-rl;
@@ -107,49 +113,57 @@ button:focus-visible, .clock:focus-within {
   border: 2px solid #a43425;
   box-shadow: inset 0 0 0 1px #ffefcf;
   border-radius: 4px 2px;
-  padding: 3px;
+  padding: 2px;
   transform: rotate(-3deg);
-  font: 700 11px/1 var(--song);
+  font: 700 9px/1 var(--song);
 }
 .top {
   right: var(--edge);
   top: var(--top);
   display: flex;
-  gap: 12px;
+  max-width: var(--beside-mark);
+  gap: 8px;
   align-items: center;
   animation: arrive .45s ease-out;
 }
-.top button { height: 56px; border-radius: 28px; }
-#weather { gap: 11px; padding: 0 16px 0 20px; }
+.top button { height: 46px; border-radius: 28px; }
+#weather { gap: 5px; padding: 0 10px; }
 .symbol { display: grid; color: var(--gold); }
-.symbol svg { width: 26px; height: 26px; }
-#temp { font: 27px/1 Georgia, serif; font-variant-numeric: tabular-nums; }
-.summary { display: grid; gap: 2px; text-align: left; line-height: 1.25; }
-.summary b { font-weight: 500; font-size: 14px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.symbol svg { width: 20px; height: 20px; }
+#temp { font: 21px/1 Georgia, serif; font-variant-numeric: tabular-nums; }
+.summary { display: grid; min-width: 0; gap: 2px; text-align: left; line-height: 1.25; }
+.summary b { font-weight: 500; font-size: 12px; max-width: 6em; overflow: hidden; text-overflow: ellipsis; }
 .summary small { color: var(--gold); font-size: 12px; }
+#save span, .sun-times, #play-label span { display: none; }
 .sun-times {
-  display: block;
   padding-left: 13px;
   border-left: 1px solid #f2d6a159;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-#save { padding: 0 19px; font: 600 16px var(--song); letter-spacing: .08em; }
+#save { width: 46px; padding: 0; font: 600 16px var(--song); letter-spacing: .08em; }
 #save[aria-busy="true"], #refresh[aria-busy="true"] { cursor: wait; }
 .dock {
   bottom: var(--bottom);
   left: 50%;
   transform: translateX(-50%);
   height: var(--dock-height);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(74px, 24cqw, 96px) minmax(0, 1fr);
+  width: var(--bar-width);
+  max-width: min(100vw - 24px, 100% - 2 * var(--edge));
   align-items: stretch;
-  padding: 6px;
+  padding: 4px;
   border-radius: 34px;
-  font: 600 17px var(--song);
-  letter-spacing: .05em;
+  font: 600 15px/1.2 var(--song);
+  background: linear-gradient(155deg, #143e3ced, #0a3332d9);
+  box-shadow: 0 6px 24px #0c242745, inset 0 0 0 1px #ecd5a39c, inset 0 2px 1px #fff9dc1c;
   animation: rise .65s ease-out;
 }
-.dock > button { position: relative; padding: 0 24px; border-radius: 30px; letter-spacing: inherit; }
+.dock > button { position: relative; gap: 5px; border-radius: 30px; letter-spacing: inherit; }
+.dock > button > span { flex: none; }
+.dock > button > svg:first-child { width: 19px; height: 19px; }
+.dock > button:active { background: #fff4d91a; }
 #open > svg:first-child, #view > svg:first-child { color: var(--gold); }
 #open > svg:last-child, #view > svg:last-child, #weather > svg {
   width: 15px; height: 15px;
@@ -157,17 +171,19 @@ button:focus-visible, .clock:focus-within {
 }
 [aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
 .dock > button[aria-expanded="true"] { background: var(--glow); }
-#tour { color: #ffe8bd; gap: 11px; }
+#tour { color: #ffe8bd; }
 #tour::before, #tour::after {
   content: "";
   position: absolute;
-  height: 40%;
+  top: 25%;
+  height: 50%;
   width: 1px;
   left: 0;
-  background: #e7c58559;
+  background: #ead3a661;
 }
 #tour::after { left: auto; right: 0; }
-.disc { background: var(--gold); color: #123c39; border-radius: 50%; display: grid; padding: 5px; }
+.disc { background: var(--gold); color: #123c39; border-radius: 50%; display: grid; padding: 2px; }
+.disc svg { width: 18px; height: 18px; }
 #tour[aria-pressed="true"] .disc { background: #fff7de; }
 .sheet {
   z-index: 1;
@@ -250,7 +266,7 @@ h2::before, h3::before {
 #sky {
   top: var(--ceiling);
   right: var(--edge);
-  width: min(370px, 100cqw - 2 * var(--edge));
+  width: min(370px, var(--beside-mark));
   max-height: var(--available);
   display: flex;
   flex-direction: column;
@@ -306,46 +322,36 @@ h3 { padding: 15px 0 10px; }
 @keyframes unroll { from { opacity: 0; clip-path: inset(0 0 96%); } to { opacity: 1; clip-path: inset(0); } }
 @keyframes arrive { from { opacity: 0; translate: 0 6px; } }
 @keyframes rise { from { opacity: 0; translate: 0 8px; } }
-@container (max-width: 660px), (max-height: 510px) {
-  .mark { width: 43px; padding: 10px 0; gap: 6px; outline-offset: -4px; }
-  .mark strong { font-size: 21px; letter-spacing: .11em; margin-bottom: -.11em; }
-  .mark svg { width: 26px; height: 14px; }
-  .mark span { font-size: 9px; padding: 2px; }
-  .top { gap: 8px; }
-  .top button { height: 46px; }
-  #save { width: 46px; padding: 0; }
-  #save span, .sun-times { display: none; }
-  #weather { gap: 5px; padding: 0 10px; }
-  #temp { font-size: 21px; }
-  .symbol svg { width: 20px; height: 20px; }
-  .summary b { font-size: 12px; max-width: 6em; }
+/* WKWebView on iOS 26.2 drops comma-separated @container conditions.
+   Compact is the default. Only a sufficiently large host opts into wide controls. */
+@container (min-width: 769px) and (min-height: 511px) {
+  .mark, .top, #sky { --mark-width: 66px; }
+  .mark { padding: 16px 0; gap: 15px; outline-offset: -6px; }
+  .mark strong { font-size: 29px; letter-spacing: .18em; margin-bottom: -.18em; }
+  .mark svg { width: 34px; height: 19px; }
+  .mark span { font-size: 11px; padding: 3px; }
+  .top { gap: 12px; }
+  .top button { height: 56px; }
+  #save { width: auto; padding: 0 19px; }
+  #save span, .sun-times { display: block; }
+  #play-label span { display: inline; }
+  #weather { gap: 11px; padding: 0 16px 0 20px; }
+  #temp { font-size: 27px; }
+  .symbol svg { width: 26px; height: 26px; }
+  .summary b { font-size: 14px; max-width: 9em; }
   .dock, #sky, #scenery, .caption, .notice {
-    --dock-height: 54px;
-    --head-height: 46px;
-    --gap: 12px;
-    --bar-width: min(374px, 100cqw - 2 * var(--edge));
+    --dock-height: 64px;
+    --head-height: 56px;
+    --gap: 14px;
   }
-  .dock {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(74px, 24cqw, 96px) minmax(0, 1fr);
-    width: var(--bar-width);
-    font-size: 15px;
-    line-height: 1.2;
-    padding: 4px;
-    letter-spacing: 0;
-    background: linear-gradient(155deg, #143e3ced, #0a3332d9);
-    box-shadow: 0 6px 24px #0c242745, inset 0 0 0 1px #ecd5a39c, inset 0 2px 1px #fff9dc1c;
-  }
-  .dock > button { padding: 0; gap: 5px; white-space: nowrap; }
-  .dock > button > span { flex: none; }
-  .dock > button > svg:first-child { width: 19px; height: 19px; }
-  #open > svg:last-child, #view > svg:last-child { width: 15px; height: 15px; stroke-width: 2; }
-  .dock > button:active { background: #fff4d91a; }
-  #tour::before, #tour::after { top: 25%; height: 50%; background: #ead3a661; }
-  #tour { gap: 5px; }
-  #play-label span { display: none; }
-  .disc { padding: 2px; }
-  .disc svg { width: 18px; height: 18px; }
+  .dock { display: flex; width: max-content; font: 600 17px var(--song); padding: 6px; letter-spacing: .05em; }
+  .dock > button { padding: 0 24px; gap: 8px; }
+  .dock > button > svg:first-child { width: 22px; height: 22px; }
+  #tour { gap: 11px; }
+  .disc { padding: 5px; }
+  .disc svg { width: 22px; height: 22px; }
+}
+@container (max-width: 768px) or (max-height: 510px) {
   .sheet header { padding: 3px 6px 3px 16px; }
   .count { font-size: 0; margin: 0; }
   .settings { min-height: 0; touch-action: pan-y; padding: 8px 16px 14px; }
@@ -356,7 +362,6 @@ h3 { padding: 15px 0 10px; }
   .print { height: 62px; }
   .caption { width: var(--bar-width); padding: 10px 13px 11px; text-wrap: balance; }
   #verse { font-size: 16px; letter-spacing: .04em; }
-  .mark:has(~ .top [aria-expanded="true"]) { visibility: hidden; }
 }
 @container (max-width: 480px) {
   .card { flex-basis: calc((100% - 8px) / 2); }
@@ -384,6 +389,8 @@ h3 { padding: 15px 0 10px; }
   .mark { width: 38px; gap: 5px; padding-block: 9px; }
   .mark strong { font-size: 18px; }
   .mark svg { display: none; }
+}
+@container (max-height: 529px) {
   .mark:has(~ #scenery:not([hidden])) { visibility: hidden; }
 }
 @container (max-height: 510px) and (min-width: 580px) {

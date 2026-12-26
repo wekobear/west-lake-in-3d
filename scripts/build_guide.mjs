@@ -1,6 +1,7 @@
 // Node 24, no npm install. The archive server exposes only guide/.
 // Keep native ESM and the r160 import map. Type-check separately in src/.
 import {stripTypeScriptTypes} from 'node:module'
+import {createHash} from 'node:crypto'
 import {mkdir, readFile, writeFile, readdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {dirname, join} from 'node:path'
@@ -26,4 +27,27 @@ for (const file of modules) {
     await writeFile(dest,output)
   }
 }
-console.log(modules.length+' local browser modules')
+// A query on app.js is not inherited by its relative imports. Generate one
+// revision for the entire graph, including lazy imports and shadow styles.
+const assets = (await readdir('guide', {recursive:true}))
+  .filter(path => /\.(js|css)$/.test(path)).sort()
+const hash = createHash('sha256')
+for (const path of assets) hash.update(path).update(await readFile('guide/'+path))
+const revision = hash.digest('hex').slice(0,12)
+const versioned = path => path+'?v='+revision
+const imports = {three:versioned('./vendor/three.module.js')}
+for (const asset of assets) {
+  if (asset.endsWith('.js')) imports['./'+asset] = versioned('./'+asset)
+}
+const index = await readFile('guide/index.html','utf8')
+const html = index
+  .replace(/<script type="importmap">[\s\S]*?<\/script>/,
+    '<script type="importmap">\n'+JSON.stringify({imports},null,2)+'\n</script>')
+  .replace(/((?:href|src)=")(\.\/[^"?]+\.(?:css|js))(?:\?v=[^"]*)?"/g,
+    (_, prefix, path) => prefix+versioned(path)+'"')
+if (process.argv.includes('--check')) {
+  if (index !== html) throw Error('Out of date: guide/index.html. Run node scripts/build_guide.mjs')
+} else if (index !== html) {
+  await writeFile('guide/index.html',html)
+}
+console.log(modules.length+' local browser modules, revision '+revision)

@@ -39,6 +39,8 @@ ARCHIVE = archive_guide()
 FOLDERS = {'detail', 'film', 'frames'}
 FILES = {'lake.glb', 'crowns.bin', 'bosque.bin'}
 PUBLIC_TYPES = {'.css', '.js', '.json', '.bin', '.glb', '.jpg', '.png', '.webp', '.mp4'}
+CODE_TYPES = {'.html', '.css', '.js'}
+NO_STORE = 'no-store, no-cache, must-revalidate, max-age=0'
 LOCAL_PATH = re.compile(rb'/(?:Users|Volumes|home|private|tmp|var|mnt|media)/|(?<![a-z])[a-z]:[\\/]|file:///', re.I)
 
 
@@ -152,7 +154,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(payload)
 
     def send_head(self):
-        if self.path == '/weather.json':
+        if self.path.partition('?')[0] == '/weather.json':
             return self.weather()
         try:
             path = resource(self.path)
@@ -169,13 +171,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         size = len(png) if png is not None else stat.st_size
         etag = f'"{stat.st_ino:x}-{stat.st_mtime_ns:x}-{size:x}"'
         modified = self.date_time_string(stat.st_mtime)
-        if self.headers.get('If-None-Match') == etag:
+        # Never revalidate an old application shell or any part of its ES
+        # module graph. Large model and film responses still support caching.
+        code = path.suffix in CODE_TYPES
+        if not code and self.headers.get('If-None-Match') == etag:
             self.send_response(304)
             self.send_header('ETag', etag)
             self.end_headers()
             return None
         req = self.headers.get('Range')
-        if self.headers.get('If-Range', etag) not in (etag, modified):
+        if (code and 'If-Range' in self.headers) or self.headers.get('If-Range', etag) not in (etag, modified):
             req = None
         try:
             start, end = interval(req, size) if req else (0, size - 1)
@@ -183,6 +188,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_response(416)
             self.send_header('Content-Range', f'bytes */{size}')
             self.send_header('Content-Length', '0')
+            if code:
+                self.send_header('Cache-Control', NO_STORE)
             self.end_headers()
             return None
         f = BytesIO(png) if png is not None else path.open('rb')
@@ -198,10 +205,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Accept-Ranges', 'bytes')
             if path == ROOT / 'data.json':
                 self.send_header('X-Westlake-Weather', 'local')
-            self.send_header('Last-Modified', modified)
-            self.send_header('ETag', etag)
-            cache = 'private, max-age=3600' if png is None and ARCHIVE != ROOT and ARCHIVE in path.parents else 'no-cache'
-            self.send_header('Cache-Control', cache)
+            if code:
+                self.send_header('Cache-Control', NO_STORE)
+            else:
+                self.send_header('Last-Modified', modified)
+                self.send_header('ETag', etag)
+                cache = 'private, max-age=3600' if png is None and ARCHIVE != ROOT and ARCHIVE in path.parents else 'no-cache'
+                self.send_header('Cache-Control', cache)
             self.end_headers()
             return f
         except BaseException:

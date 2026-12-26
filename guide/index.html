@@ -7,15 +7,69 @@
 <meta name="color-scheme" content="light">
 <title>西湖入画 · 湖山志</title>
 <meta name="description" content="西湖十景三维导览 · 地理示意，非实时导航">
-<link rel="modulepreload" href="./vendor/three.module.js">
-<link rel="modulepreload" href="./detail.js">
-<link rel="stylesheet" href="./styles.css">
-<link rel="stylesheet" href="./detail.css">
-<link rel="stylesheet" href="./tour.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a63a2b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f6f1e5' font-family='Songti SC,serif'%3E湖%3C/text%3E%3C/svg%3E">
 <script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js" } }
+{
+  "imports": {
+    "three": "./vendor/three.module.js?v=4385dedc98a5",
+    "./air.js": "./air.js?v=4385dedc98a5",
+    "./app.js": "./app.js?v=4385dedc98a5",
+    "./basin.js": "./basin.js?v=4385dedc98a5",
+    "./batch.js": "./batch.js?v=4385dedc98a5",
+    "./cinema.js": "./cinema.js?v=4385dedc98a5",
+    "./city.js": "./city.js?v=4385dedc98a5",
+    "./detail.js": "./detail.js?v=4385dedc98a5",
+    "./focus.js": "./focus.js?v=4385dedc98a5",
+    "./grove.js": "./grove.js?v=4385dedc98a5",
+    "./hall.js": "./hall.js?v=4385dedc98a5",
+    "./lens.js": "./lens.js?v=4385dedc98a5",
+    "./modules/content/xihuScenicData.js": "./modules/content/xihuScenicData.js?v=4385dedc98a5",
+    "./modules/services/xihuApi/geoLayers.js": "./modules/services/xihuApi/geoLayers.js?v=4385dedc98a5",
+    "./modules/services/xihuApi/index.js": "./modules/services/xihuApi/index.js?v=4385dedc98a5",
+    "./modules/services/xihuApi/routePoints.js": "./modules/services/xihuApi/routePoints.js?v=4385dedc98a5",
+    "./modules/services/xihuApi/scenicTelemetry.js": "./modules/services/xihuApi/scenicTelemetry.js?v=4385dedc98a5",
+    "./modules/services/xihuApi/weatherAstro.js": "./modules/services/xihuApi/weatherAstro.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/art.js": "./modules/ui/songCinema/art.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/index.js": "./modules/ui/songCinema/index.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/keyboard.js": "./modules/ui/songCinema/keyboard.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/mount.js": "./modules/ui/songCinema/mount.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/postcard.js": "./modules/ui/songCinema/postcard.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/scenes.js": "./modules/ui/songCinema/scenes.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/sky.js": "./modules/ui/songCinema/sky.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/template.js": "./modules/ui/songCinema/template.js?v=4385dedc98a5",
+    "./modules/ui/songCinema/weather.js": "./modules/ui/songCinema/weather.js?v=4385dedc98a5",
+    "./modules/visuals/atmosphere/index.js": "./modules/visuals/atmosphere/index.js?v=4385dedc98a5",
+    "./modules/visuals/atmosphere/particlesPostFx.js": "./modules/visuals/atmosphere/particlesPostFx.js?v=4385dedc98a5",
+    "./modules/visuals/atmosphere/skyAtmosphere.js": "./modules/visuals/atmosphere/skyAtmosphere.js?v=4385dedc98a5",
+    "./modules/visuals/atmosphere/waterShader.js": "./modules/visuals/atmosphere/waterShader.js?v=4385dedc98a5",
+    "./moor.js": "./moor.js?v=4385dedc98a5",
+    "./pick.js": "./pick.js?v=4385dedc98a5",
+    "./prewarm.js": "./prewarm.js?v=4385dedc98a5",
+    "./ripples.js": "./ripples.js?v=4385dedc98a5",
+    "./sky.js": "./sky.js?v=4385dedc98a5",
+    "./song/book.js": "./song/book.js?v=4385dedc98a5",
+    "./song/camera.js": "./song/camera.js?v=4385dedc98a5",
+    "./song/content.js": "./song/content.js?v=4385dedc98a5",
+    "./song/models.js": "./song/models.js?v=4385dedc98a5",
+    "./song/trails.js": "./song/trails.js?v=4385dedc98a5",
+    "./song/weather.js": "./song/weather.js?v=4385dedc98a5",
+    "./song/world.js": "./song/world.js?v=4385dedc98a5",
+    "./stands.js": "./stands.js?v=4385dedc98a5",
+    "./stone.js": "./stone.js?v=4385dedc98a5",
+    "./tour.js": "./tour.js?v=4385dedc98a5",
+    "./vendor/GLTFLoader.js": "./vendor/GLTFLoader.js?v=4385dedc98a5",
+    "./vendor/OrbitControls.js": "./vendor/OrbitControls.js?v=4385dedc98a5",
+    "./vendor/three.module.js": "./vendor/three.module.js?v=4385dedc98a5",
+    "./vendor/utils/BufferGeometryUtils.js": "./vendor/utils/BufferGeometryUtils.js?v=4385dedc98a5",
+    "./water.js": "./water.js?v=4385dedc98a5"
+  }
+}
 </script>
+<link rel="modulepreload" href="./vendor/three.module.js?v=4385dedc98a5">
+<link rel="modulepreload" href="./detail.js?v=4385dedc98a5">
+<link rel="stylesheet" href="./styles.css?v=4385dedc98a5">
+<link rel="stylesheet" href="./detail.css?v=4385dedc98a5">
+<link rel="stylesheet" href="./tour.css?v=4385dedc98a5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a63a2b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f6f1e5' font-family='Songti SC,serif'%3E湖%3C/text%3E%3C/svg%3E">
 </head>
 <body>
   <!-- 首屏题签 / 加载 -->
@@ -182,6 +236,6 @@
   </footer>
 
   <div id="toast" role="status" hidden></div>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=4385dedc98a5"></script>
 </body>
 </html>
