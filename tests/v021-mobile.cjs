@@ -34,7 +34,14 @@ function measure({expected,insets}){
  }
  if((panel?.id||panel?.classList[0]||'dock')!==expected)errors.push('expected '+expected)
  const dock=box(get('.dock'))
+ const mark=box(get('.mark')),topGap=box(get('.top')).left-mark.right
  if(!modal){
+  if(topGap<12)errors.push('title gap '+topGap)
+  if(!panel&&!active(get('.mark')))errors.push('missing title')
+  if(innerWidth<=768||innerHeight<=510){
+   if(active(get('.sun-times'))||active(get('#save span'))||active(get('#play-label span')))errors.push('desktop controls on phone')
+  }
+  if(dock.left<12+left||innerWidth-dock.right<12+right)errors.push('dock too wide')
   bounds(get('.dock'),'dock')
   bounds(get('.top'),'top')
   if(Math.abs(dock.x+dock.right-innerWidth)>1||floor-dock.bottom<9)errors.push('dock insets')
@@ -72,7 +79,7 @@ function measure({expected,insets}){
   if(!el.contains(el.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/2)))errors.push(id+' covered')
  }
  if(min<44)errors.push('touch target '+min)
- return {expected,min,targets:rects.length,gap:panel&&!modal?dock.top-box(panel).bottom:null,
+ return {expected,min,targets:rects.length,topGap,left:dock.left,right:innerWidth-dock.right,gap:panel&&!modal?dock.top-box(panel).bottom:null,
   bottom:innerHeight-dock.bottom,width:dock.width,errors}
 }
 
@@ -102,17 +109,45 @@ async function swipe(p,loc,horizontal){
  return scrolled
 }
 
+// Playwright's macOS WebKit does not implement iOS Dynamic Type. Scale
+// actual label fonts, then check the measured glyph run grew by 20%.
+async function widthSweep(p){
+ const results=[]
+ for(const width of [320,344,345,360,375,380,381,390,414,430,640,660,661,768,769,800,900]){
+  await p.setViewportSize({width,height:640})
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+  for(const factor of [1,1.2]){
+   const scale=await p.evaluate(factor=>{
+    const root=document.querySelector('[data-song-cinema]').shadowRoot
+    const labels=[...root.querySelectorAll('.mark strong,.mark span,#condition,#freshness,#temp,.sun-times,#save span,#open span,#view span,#play-label')]
+    for(const el of labels)el.style.removeProperty('font-size')
+    const text=root.querySelector('#open span')
+    const before=text.getBoundingClientRect().width
+    if(factor!==1)for(const el of labels)el.style.fontSize=parseFloat(getComputedStyle(el).fontSize)*factor+'px'
+    return text.getBoundingClientRect().width/before
+   },factor)
+   assert.ok(Math.abs(scale-factor)<.02,'font scale '+scale)
+   const layout=await p.evaluate(measure,{expected:'dock',insets:{top:0,right:0,bottom:0,left:0}})
+   results.push({viewport:width,scale,...layout})
+   assert.deepEqual(layout.errors,[],JSON.stringify(results.at(-1)))
+  }
+ }
+ return results
+}
+
 async function visit(browser,kind,width,height){
- const ios=kind==='webkit',mobile=width<1000,id=kind+'-'+width+'x'+height
- const profile=mobile?devices[ios?'iPhone 13':'Pixel 7']:{}
- const p=await browser.newPage({...profile,viewport:{width,height},screen:{width,height},deviceScaleFactor:1})
- const result={id,states:[],errors:[]}
+ const pro=kind==='iphone',ios=kind!=='chromium',mobile=width<1000,id=kind+'-'+width+'x'+height
+ const profile=mobile?devices[pro?'iPhone 13 Pro':ios?'iPhone 13':'Pixel 7']:{}
+ const screen=pro&&width===390?{width,height:844}:{width,height}
+ const p=await browser.newPage({...profile,viewport:{width,height},screen,deviceScaleFactor:pro?3:1})
+ const result={id,states:[],errors:[]},revisions=new Map()
  p.setDefaultTimeout(16000)
  const $=s=>p.locator('[data-song-cinema]').locator(s)
  const click=async loc=>mobile?loc.tap():loc.click()
  const go=s=>click($(s))
  const pause=async()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
- const insets={bottom:mobile?34:0,top:ios?width===375?20:47:0,left:height===390?47:0,right:height===390?47:0}
+ const browserBars=pro&&width===390&&height<844
+ const insets={bottom:mobile&&!browserBars?34:0,top:ios&&!browserBars&&height!==390?width===375?20:47:0,left:height===390?47:0,right:height===390?47:0}
  const check=async expected=>{
   await p.evaluate(()=>Promise.allSettled(document.querySelector('[data-song-cinema]').shadowRoot.getAnimations().map(a=>a.finished)))
   await pause()
@@ -121,11 +156,19 @@ async function visit(browser,kind,width,height){
   assert.deepEqual(state.errors,[],id+' '+JSON.stringify(state))
  }
  const shot=async name=>{
-  if(proof&&width===390&&height===844)await p.screenshot({path:proof+'/'+kind+'-'+name+'.png'})
+  if(pro&&proof&&height===844)await p.screenshot({path:proof+'/xihu-v021-iphone13pro-'+({dock:'home','scenic-open':'scenic'}[name]||name)+'.png'})
+  if(!pro&&proof&&width===390&&height===844)await p.screenshot({path:proof+'/'+kind+'-'+name+'.png'})
  }
  p.on('console',m=>{if(['warning','error'].includes(m.type()))result.errors.push(m.text().slice(0,170))})
  p.on('pageerror',e=>result.errors.push(String(e)))
- p.on('response',r=>{if(r.status()>=400)result.errors.push([r.url(),r.status()])})
+ p.on('response',r=>{
+  if(r.status()>=400)result.errors.push([r.url(),r.status()])
+  const asset=new URL(r.url())
+  if(pro&&/\.(css|js)$/.test(asset.pathname)){
+   revisions.set(asset.pathname,asset.searchParams.get('v'))
+   if(r.status()!==200||!r.headers()['cache-control']?.includes('no-store'))result.errors.push('cached '+asset.pathname)
+  }
+ })
  try{
   await p.goto(url)
   await p.evaluate(values=>{
@@ -146,7 +189,7 @@ async function visit(browser,kind,width,height){
    await p.waitForFunction(()=>document.querySelector('[data-song-cinema]').shadowRoot.querySelector('.strip').scrollLeft>100)
   }
   await go('#view');await check('lenses')
-  await go('#weather');await check('sky')
+  await go('#weather');await check('sky');await shot('weather')
   if(mobile){
    if(!ios&&await $('.settings').evaluate(el=>el.scrollHeight>el.clientHeight+1)){
     result.verticalSwipe=await swipe(p,$('.settings'),false)
@@ -186,6 +229,13 @@ async function visit(browser,kind,width,height){
   }
   await click(p.locator('#library form button'))
   await check('dock')
+  if(pro){
+   assert.equal(await p.evaluate(()=>devicePixelRatio),3)
+   if(height===664)result.widths=await widthSweep(p)
+   result.revision=revisions.get('/app.js')
+   assert.ok(result.revision&&revisions.has('/modules/ui/songCinema/song.css'))
+   for(const [path,revision] of revisions)assert.equal(revision,result.revision,path)
+  }
   assert.deepEqual(result.errors,[])
   console.log('PASS',id,result.states.length,result.gpu)
  }catch(e){
@@ -198,9 +248,9 @@ async function visit(browser,kind,width,height){
  }
 }
 ;(async()=>{
- for(const [kind,sizes] of [['webkit',[[375,667],[390,844]]],['chromium',[[360,640],[390,568],[390,844],[414,896],[844,390],[1440,900],[1920,1080]]]]){
+ for(const [kind,sizes] of [['iphone',[[390,844],[390,664],[844,390]]],['webkit',[[375,667],[390,844]]],['chromium',[[360,640],[390,568],[390,844],[414,896],[844,390],[1440,900],[1920,1080]]]]){
   if(process.argv[2]&&kind!==process.argv[2])continue
-  const b=kind==='webkit'?await webkit.launch():await chromium.launch({channel:'chrome',args:['--use-gl=angle','--use-angle=metal','--enable-gpu']})
+  const b=kind!=='chromium'?await webkit.launch():await chromium.launch({channel:'chrome',args:['--use-gl=angle','--use-angle=metal','--enable-gpu']})
   try{
    for(const [w,h] of sizes){
     if(process.argv[3]&&Number(process.argv[3])!==h)continue

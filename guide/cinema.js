@@ -17,8 +17,23 @@ const infoURL = new URL('info.json', base).href;
 
 export function mountCinema(guide) {
   const opener = document.getElementById('btn-film');
-  if (!opener || document.getElementById('cinema')) return;
-  const css = new URL('./cinema.css', import.meta.url).href;
+  if (!opener || opener.getAttribute('aria-controls') === 'cinema') return;
+  opener.setAttribute('aria-haspopup', 'dialog');
+  opener.setAttribute('aria-controls', 'cinema');
+  // Keep WebKit from constructing offscreen media controls for visitors
+  // who never open the film. The first play stays inside the tap gesture.
+  let open;
+  opener.addEventListener('click', () => {
+    open ??= createCinema(guide, opener);
+    open();
+  });
+}
+
+function createCinema(guide, opener) {
+  const sheet = new URL('./cinema.css', import.meta.url);
+  const version = new URL(import.meta.url).searchParams.get('v');
+  if (version) sheet.searchParams.set('v', version);
+  const css = sheet.href;
   if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(s => s.href === css)) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
@@ -59,8 +74,6 @@ export function mountCinema(guide) {
     </div>
     <p class="cin-note"><span class="cin-meta"></span><span class="cin-caption">低分辨率三维动画 · 景观为艺术拟合，非实拍</span></p>`;
   document.body.append(dialog);
-  opener.setAttribute('aria-haspopup', 'dialog');
-  opener.setAttribute('aria-controls', 'cinema');
   const find = sel => dialog.querySelector(sel);
   const video = find('video');
   const error = find('.cin-error');
@@ -219,7 +232,7 @@ export function mountCinema(guide) {
     if (ch.camera && guide.mode !== 'flat') guide.closeup?.(ch.camera);
   });
 
-  opener.addEventListener('click', () => {
+  return function open() {
     if (dialog.open) return;
     const spot = guide.spot;
     const lens = guide.mode === 'three' && guide.route == null ? guide.assets?.key : null;
@@ -241,5 +254,5 @@ export function mountCinema(guide) {
         updateEdition();
       }
     }).catch(() => { /* Metadata is optional. Keep local playback available. */ });
-  });
+  };
 }

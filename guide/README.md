@@ -1,6 +1,8 @@
 # 西湖入画 · 湖山志 v0.2.1 · 宋画导览
 
-版本号以 `index.html` 的 `application-version` 为准。默认入口由 `app.js` 在区域包和湖盆就绪后接入 `song/world.js`。修改仓库 `src/` 内模块后，在根目录用 Node 24.13.1 运行 `node scripts/build_guide.mjs`，提交生成的 `guide/modules/`。浏览器只读本地 ESM、CSS 和 Three.js r160。旧五景可以从湖山志进入，或打开 `?classic=1`。下面的五景操作说明适用于该入口和原有近景链接。
+版本号以 `index.html` 的 `application-version` 为准。默认入口由 `app.js` 在区域包和湖盆就绪后接入 `song/world.js`。浏览器只读本地 ESM、CSS 和 Three.js r160。旧五景可以从湖山志进入，或打开 `?classic=1`。下面的五景操作说明适用于该入口和原有近景链接。
+
+修改 `src/` 内模块或 `guide/` 内 JS、CSS 后，在根目录用 Node 24 运行 `node scripts/build_guide.mjs`，一并提交生成的 `guide/modules/` 和 `guide/index.html`。构建脚本根据静态代码内容生成版本参数，同步更新入口、预加载和 import map。动态样式沿用所属模块的版本。更换 `local.py` 后需要重启预览服务，HTML、JS 和 CSS 的禁缓存响应头才生效。模型、影片和图片仍支持条件请求和分段读取。
 
 十景沿用 R47 的东、上、南米制坐标。雷峰塔对准塔身，苏堤对准映波桥，三潭对准三座石灯的中心。平湖秋月取景对准御书楼模型（−22.27、4.4、−875.4），旧水院锚点与地理资料相距约 238 米，未移动原地图坐标。断桥从湖面侧看桥拱。五处精模主体和近岸植被按景调入，其余景点使用区域地形、建筑和树林。36 个机位的经纬度和视角来自内容包，局部高度按工程地表、房屋和树冠遮挡检查抬升。模型图鉴保留全部 109 页。
 

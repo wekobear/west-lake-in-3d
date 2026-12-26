@@ -18,6 +18,21 @@ def check(target, status=200, method="GET", **headers):
     return data, response.headers
 
 
+# Reloading a previously visited phone must never validate stale executable
+# resources, even when its conditional headers match the old server's ETag.
+root = Path(__file__).resolve().parents[1]/'guide'
+code = [root/'index.html', *root.rglob('*.js'), *root.rglob('*.css')]
+for file in code:
+    path = '/' + file.relative_to(root).as_posix()
+    s = file.stat()
+    old = f'"{s.st_ino:x}-{s.st_mtime_ns:x}-{s.st_size:x}"'
+    for endpoint in (path, ('/' if path == '/index.html' else path) + '?v=old'):
+        body,h = check(endpoint, **{'If-None-Match':old, 'If-Modified-Since':'Fri, 31 Dec 2099 12:00:00 GMT'})
+        assert body == file.read_bytes(), endpoint
+        assert h['Cache-Control'] == 'no-store, no-cache, must-revalidate, max-age=0', endpoint
+        assert 'ETag' not in h and 'Last-Modified' not in h
+print(len(code), "HTML/CSS/JS endpoints fresh with and without query strings")
+
 facts, headers = check("/facts.json")
 assert sha256(facts).hexdigest() == "16507d4ce9ef1e634e44e608652dacdf1fd63f41a1f3f4a552f83927e4f29410"
 check("/facts.json", 304, **{"If-None-Match":headers["ETag"]})

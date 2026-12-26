@@ -36,7 +36,10 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   root.innerHTML = template
   const css = document.createElement('link')
   css.rel = 'stylesheet'
-  css.href = new URL('./song.css', import.meta.url).href
+  const sheet = new URL('./song.css', import.meta.url)
+  const version = new URL(import.meta.url).searchParams.get('v')
+  if (version) sheet.searchParams.set('v', version)
+  css.href = sheet.href
   css.onload = () => element.style.removeProperty('visibility')
   root.prepend(css)
   container.append(element)
