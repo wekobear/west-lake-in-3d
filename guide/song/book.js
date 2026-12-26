@@ -25,7 +25,9 @@ export function openBook(world) {
   ]
   const name = p=>p.name ?? p.label ?? p.title+' · '+p.author
   volumes.forEach(([label,rows],i)=>category.add(new Option(label+' · '+rows.length,i)))
-  function read() {
+  function read(event) {
+    // Move focus before a change of volume can hide the current action.
+    event?.currentTarget.focus({preventScroll:true})
     const [,rows,lines,action]=volumes[category.selectedIndex]
     const entry=rows[item.selectedIndex]
     text.replaceChildren(...lines(entry).filter(Boolean).map((line,i)=>{
@@ -37,10 +39,10 @@ export function openBook(world) {
     take.hidden=!action
     take.onclick=()=>{dialog.close();action(entry)}
   }
-  category.onchange=()=>{
+  category.onchange=event=>{
     const rows=volumes[category.selectedIndex][1]
     item.replaceChildren(...rows.map((entry,i)=>new Option(name(entry),i)))
-    read()
+    read(event)
   }
   item.onchange=read
   dialog.querySelector('header button').onclick=()=>dialog.close()

@@ -12,12 +12,14 @@ python3 -B tests/v021-privacy.py
 python3 -B tests/v021-assets.py
 node tests/models.cjs
 node tests/v021-views.cjs
+node tests/v021-library.cjs
 node tests/v021.cjs
 node tests/tour.cjs
 ```
 
 - `pack.py --running` 复用已启动的服务检查区域包和分段读取，不另开端口。`tour.cjs` 从 `?classic=1` 进入五景导览。
 - `v021-privacy.py` 检查启动器、运维脚本和说明文档的访问限制，扫描仓库和预览 PNG，核对三类文本块、压缩形式、缓存和分段响应。
+- `v021-library.cjs` 在四个视口切换湖山志卷册和篇目，检查图鉴模式、区域、搜索和清空后的焦点。两种列表均用 Enter 和触摸或鼠标连续翻至末页，逐页核对新增首项焦点及中心命中，检查 Tab 顺序和 Esc 归焦。
 - `v021-assets.py` 从同源服务顺序读取全部 109 个 GLB，核对分块、大小、531 个源几何编号、缓冲区范围与放置矩阵总长。
 - `v021-views.cjs` 检查四种画幅下十景的三种视角和 36 个资料机位。向下射线检查相机高度，面向目标的射线检查前 92% 路径内的 `lake.glb` 和城市建筑，留出目标自身的体积。另验 `#duan/258` 近景直达与返回。
 - `v021.cjs` 以 DPR 1、正常动效和 Metal 运行，按高度参数可仅跑个别视口。390 宽的两个视口为触屏模拟。就绪时间含雷峰塔精模、片头消隐和 GPU finish，取单次样本。四种光景分别从当前三维画布读取 42×26 RGB 样本，比较相邻状态平均绝对差。检查 HUD 留白、热区、重叠、触摸、键盘、滚动、五个图层、三视角、十景落点、巡游自动换景及 Esc，实际下载、解码和检查 PNG 画面。控制台错误、警告、页面异常、外部资源请求、HTTP 错误均会使检查失败。

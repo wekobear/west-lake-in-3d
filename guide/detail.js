@@ -178,6 +178,31 @@ function finishCoping(mat){
  };
 }
 function button(text,act){const b=document.createElement('button');b.textContent=text;b.type='button';b.addEventListener('click',act);return b}
+function libraryPages(body,rows,size,render){
+ body.replaceChildren();
+ body.scrollTop=0;
+ if(!rows.length){
+  const none=document.createElement('span');
+  none.className='lib-empty';none.textContent='当前范围没有匹配项，试试「全部区域」。';
+  body.append(none);return
+ }
+ let start=0;
+ const next=button('继续显示',()=>append(true));
+ next.className='lib-more';
+ body.append(next);
+ function append(advance){
+  const entries=rows.slice(start,start+size).map(render);
+  start+=entries.length;
+  // Keep the focused button connected until the new page can take focus.
+  next.before(...entries);
+  if(advance){
+   entries[0].focus({preventScroll:true});
+   entries[0].scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+  }
+  if(start===rows.length)next.remove()
+ }
+ append(false)
+}
 const partNames={
  duan_core:'断桥 · 桥体',duan_wall_stain:'断桥 · 墙面水痕',duan_wall_ochre:'断桥 · 赭色石砌',duan_wall_grey:'断桥 · 灰色石砌',duan_wall_pink:'断桥 · 浅红石砌',duan_wall_tan:'断桥 · 棕褐石砌',duan_coping:'断桥 · 压顶石',duan_ring:'断桥 · 拱券',duan_parapet:'断桥 · 栏板',duan_lamps:'断桥 · 桥灯',duan_posts:'断桥 · 栏柱',duan_sills:'断桥 · 下槛',duan_light_track:'断桥 · 灯槽',duan_bridge_toe:'断桥 · 桥脚',
  ping_platform_deck:'平湖秋月 · 平台铺面',ping_platform_base:'平湖秋月 · 平台基座',ping_platform_base_wet:'平湖秋月 · 基座水线',ping_platform_rail_stone:'平湖秋月 · 平台石栏',ping_yushulou_plinth:'御书楼 · 台基',ping_yushulou_walls:'御书楼 · 墙身',ping_yushulou_columns:'御书楼 · 立柱',ping_yushulou_wood:'御书楼 · 木构',ping_yushulou_roof_lower:'御书楼 · 下檐',ping_yushulou_roof_upper:'御书楼 · 上檐',ping_yuebo_plinth:'月波亭 · 台基',ping_yuebo_frame:'月波亭 · 梁架',ping_yuebo_roof:'月波亭 · 屋顶',
@@ -275,7 +300,6 @@ export class InteractiveLake{
   $('models').onclick=()=>this.library();
   $('retry-detail').onclick=()=>this.enter(...this.retry);
   $('expand').onclick=()=>this.full(!document.body.classList.contains('fullmodel'));
-  $('search').oninput=$('collection').onchange=()=>this.results();
   $('library').onclick=e=>{if(e.target===$('library'))$('library').close()};
   // A dialog's close event is queued after focus restoration. Clear its
   // URL synchronously so an immediate second #catalog link still navigates.
@@ -286,8 +310,14 @@ export class InteractiveLake{
   }else library.addEventListener('close',restoreLibraryURL);
   library.onclose=()=>{if(g.view)g.view.dirty=true};
   this.libMode='thumbs';
-  $('lib-thumbs').onclick=()=>{this.setMode('thumbs');if($('library').open&&this.model)this.results()};
-  $('lib-objects').onclick=()=>{this.setMode('objects');if($('library').open&&this.model)this.results()};
+  const refresh=e=>{
+   if(!library.open||!this.model)return;
+   // An indirect selection may leave focus on a result about to be removed.
+   e.currentTarget.focus({preventScroll:true});
+   this.results()
+  };
+  $('search').oninput=$('collection').onchange=refresh;
+  for(const mode of ['thumbs','objects'])$('lib-'+mode).onclick=e=>{this.setMode(mode);refresh(e)};
   document.addEventListener('keydown',e=>{
     if(!this.followCtl?.state&&e.key==='Escape'&&document.body.classList.contains('fullmodel')&&!document.querySelector('dialog[open]')){
       e.preventDefault();e.stopPropagation();this.full(false)
@@ -946,49 +976,37 @@ export class InteractiveLake{
  objects(rows){
   const d=this.model,body=$('lib-results');
   $('lib-gallery').hidden=true;$('lib-gallery').replaceChildren();
-  body.hidden=false;body.replaceChildren();
-  let start=0;
-  const page=()=>{
-   const stop=Math.min(rows.length,start+70);let frag=document.createDocumentFragment();
-   for(;start<stop;start++){
-    let item=rows[start],u=d.src[item[0]],entry=button(byName(d.names[item[1]]),()=>this.openItem(item));
-    entry.title=d.groups[item[2]];let sub=document.createElement('small');sub.textContent=item[4]>1?item[4]+' 株':u.t.toLocaleString()+' 面';entry.append(sub);frag.append(entry)
-   }
-   if(start<rows.length){let next=button('继续显示',()=>{next.remove();page()});frag.append(next)}
-   if(!rows.length)frag.append('当前范围没有匹配项，试试「全部区域」。');
-   body.append(frag)
-  };
-  page();body.scrollTop=0
+  body.hidden=false;
+  libraryPages(body,rows,70,item=>{
+   const u=d.src[item[0]],entry=button(byName(d.names[item[1]]),()=>this.openItem(item));
+   entry.title=d.groups[item[2]];
+   const sub=document.createElement('small');
+   sub.textContent=item[4]>1?item[4]+' 株':u.t.toLocaleString()+' 面';
+   entry.append(sub);
+   return entry
+  })
  }
  thumbs(rows){
   const d=this.model,body=$('lib-gallery'),list=$('lib-results');
-  body.hidden=false;body.replaceChildren();list.hidden=true;list.replaceChildren();
+  body.hidden=false;list.hidden=true;list.replaceChildren();
   const groups=new Map();
   for(const row of rows){
    const id=row[0],hit=groups.get(id);
    if(hit)hit.n++;else groups.set(id,{row,n:1})
   }
   const cards=[...groups.entries()].sort((a,b)=>(featuredRank.get(a[0])??Infinity)-(featuredRank.get(b[0])??Infinity));
-  let start=0;
-  const page=()=>{
-   const stop=Math.min(cards.length,start+24);let frag=document.createDocumentFragment();
-   for(;start<stop;start++){
-    const [id,piece]=cards[start],row=piece.row,entry=button('',()=>this.openItem(row));
-    entry.className='thumb-card';entry.title=byName(d.names[row[1]]);
-    entry.dataset.mesh=String(id);const fig=document.createElement('span');fig.className='thumb-fig';
-    const img=document.createElement('img');
-    img.src='./detail/thumbs/'+id+'.webp';img.alt='';img.loading='lazy';img.decoding='async';img.width=240;img.height=180;
-    img.onerror=()=>{img.remove();entry.classList.add('no-thumb')};
-    fig.append(img);
-    const label=document.createElement('span');label.className='thumb-name';label.textContent=byName(d.names[row[1]]).replace(/^12 /,'');
-    entry.append(fig,label);
-    if(piece.n>1){const more=document.createElement('small');more.textContent='同类 '+piece.n+' 项';entry.append(more)}
-    frag.append(entry)
-   }
-   if(start<cards.length){const next=button('继续显示',()=>{next.remove();page()});next.className='lib-more';frag.append(next)}
-   if(!cards.length){const none=document.createElement('span');none.className='lib-empty';none.textContent='当前范围没有匹配项，试试「全部区域」。';frag.append(none)}
-   body.append(frag)
-  };
-  page();body.scrollTop=0
+  libraryPages(body,cards,24,([id,piece])=>{
+   const row=piece.row,entry=button('',()=>this.openItem(row));
+   entry.className='thumb-card';entry.title=byName(d.names[row[1]]);
+   entry.dataset.mesh=String(id);const fig=document.createElement('span');fig.className='thumb-fig';
+   const img=document.createElement('img');
+   img.src='./detail/thumbs/'+id+'.webp';img.alt='';img.loading='lazy';img.decoding='async';img.width=240;img.height=180;
+   img.onerror=()=>{img.remove();entry.classList.add('no-thumb')};
+   fig.append(img);
+   const label=document.createElement('span');label.className='thumb-name';label.textContent=byName(d.names[row[1]]).replace(/^12 /,'');
+   entry.append(fig,label);
+   if(piece.n>1){const more=document.createElement('small');more.textContent='同类 '+piece.n+' 项';entry.append(more)}
+   return entry
+  })
  }
 }
