@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const {url,dir}=require('./preview.cjs')
 
 const sizes=[[390,568],[390,844],[1440,900],[1920,1080]]
-const report={focus:[],reading:[],disks:[],taps:[],errors:[]}
+const report={focus:[],reading:[],disks:[],taps:[],spots:[],errors:[]}
 const repro={'568-ping-1':[273,194],'844-ping-1':[327,280],'844-duan-2':[317,201]}
 const nav=spot=>'#spotnav [data-spot="'+spot+'"]'
 
@@ -57,11 +57,11 @@ async function checkReading(p,activate,context){
  report.reading.push({context,before,after,same})
 }
 
-function scanDisk(){
- const g=document.querySelector('g.flat-spot.active')
+function scanDisk(spot){
+ const g=spot?__guide.view.spotEls[spot]:document.querySelector('g.flat-spot.active')
  const r=g.querySelector('circle.hit').getBoundingClientRect()
- const labels=document.querySelectorAll('text.flat-end')
- if(labels.length!==2)throw Error('Expected both route labels')
+ const labels=spot?[]:document.querySelectorAll('text.flat-end')
+ if(!spot&&labels.length!==2)throw Error('Expected both route labels')
  for(const label of labels){
   const b=label.getBoundingClientRect()
   if(!b.width||getComputedStyle(label).pointerEvents!=='none')throw Error('Invalid route label')
@@ -81,6 +81,43 @@ function scanDisk(){
  }
  for(let k=0;k<64;k++)hit(x+22*Math.cos(k*Math.PI/32),y+22*Math.sin(k*Math.PI/32))
  return {x,y,width:r.width,height:r.height,samples}
+}
+
+async function checkSpots(p,height){
+ for(const id of ['ping','duan','su','san','lei']){
+  await p.locator(nav(id)).tap()
+  if(await p.locator('#panel.folded').count())await p.locator('#fold').tap()
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  const visible=await p.evaluate(()=>{
+   const svg=document.querySelector('#flat-svg').getBoundingClientRect(),names=[]
+   for(const [id,g] of Object.entries(__guide.view.spotEls)){
+    const box=g.getBoundingClientRect()
+    if(!box.width){
+     if(g.tabIndex!==-1||g.getAttribute('aria-hidden')!=='true')throw Error('Hidden Tab stop: '+id)
+     continue
+    }
+    if(g.tabIndex!==0||g.getAttribute('aria-hidden')==='true'||box.left<svg.left||box.top<Math.max(svg.top,60)||
+      box.right>svg.right||box.bottom>svg.bottom)throw Error('Clipped or unreachable: '+id)
+    names.push(id)
+   }
+   return names
+  })
+  assert.ok(visible.includes(id))
+  if(id==='ping'){
+   assert.deepEqual(visible,['duan','ping'])
+   await p.screenshot({path:dir+'/flat-ping-'+height+'.png'})
+   await p.locator('g.flat-spot[tabindex="0"]').first().focus()
+   await p.keyboard.press('Tab')
+   assert.ok(await p.locator('g.flat-spot.active:focus').count())
+   await p.keyboard.press('Tab')
+   assert.equal(await p.locator('g.flat-spot:focus').count(),0)
+  }
+  for(const name of visible){
+   const disk=await p.evaluate(scanDisk,name)
+   assert.ok(disk.width>=44&&disk.height>=44)
+   report.spots.push({viewportHeight:height,id,name,...disk})
+  }
+ }
 }
 
 async function checkRegions(p,height){
@@ -131,7 +168,7 @@ async function run(){
    const activate=s=>mobile?p.locator(s).tap():p.locator(s).click()
    await checkFocus(p,activate,context,mobile)
    if(height===568)await checkReading(p,activate,context)
-   if(mobile&&mode==='flat')await checkRegions(p,height)
+   if(mobile&&mode==='flat'){await checkSpots(p,height);await checkRegions(p,height)}
    await p.close()
    assert.deepEqual(report.errors,[])
    console.log(context,'PASS')
@@ -140,6 +177,7 @@ async function run(){
   assert.equal(report.reading.length,2)
   assert.equal(report.disks.length,20)
   assert.equal(report.taps.length,23)
+  console.log(report.spots.length,'visible non-route spot targets,',report.spots.reduce((n,d)=>n+d.samples,0),'hits')
   console.log(report.focus.length,'restores + Tab,',report.disks.reduce((n,d)=>n+d.samples,0),'hits,',report.taps.length,'taps,',report.reading.length,'reading resets')
  }finally{
   fs.mkdirSync(dir,{recursive:true})

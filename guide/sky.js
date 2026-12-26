@@ -12,24 +12,30 @@ export const atmosphere=`
  uniform vec3 weather, sunlight, season;
  vec3 mistColor(vec3 direction){
    float sunward=max(0.,dot(direction,sunlight));
-   vec3 haze=mat3(vec3(.87,.80,.685),vec3(.413,.631,.792),vec3(.93,.52,.283))*season;
-   haze+=vec3(.34,.225,.12)*pow(sunward,7.);
+   vec3 haze=mat3(vec3(.60,.634,.612),vec3(.413,.631,.792),vec3(.93,.52,.283))*season;
+   haze+=vec3(.34,.225,.12)*(1.-.47*season.x)*pow(sunward,7.);
    return mix(mix(haze,vec3(.46,.585,.61),weather.x),vec3(.033,.068,.141),weather.y);
  }
- vec3 aerial(vec3 rgb,vec3 p){
+ float humidity(){return min(1.,season.x+weather.x);}
+ vec3 aerial(vec3 rgb,vec3 p,float relief){
    vec3 ray=p-cameraPosition;
    float dist=length(ray);
    float h=exp(-max(p.y,0.)*.006);
    float elevated=smoothstep(20.,1900.,abs(cameraPosition.y));
    float nearAir=mix(.000215,.000029,elevated);
    float path=max(0.,dist-abs(cameraPosition.y)*.87-210.);
-   float depth=path*nearAir*(.59+.41*h)*(.71+1.77*season.x+2.14*weather.x-.40*weather.y);
-   depth+=h*(.13*season.x+.12*weather.x)*smoothstep(90.,1000.,path);
-   depth+=3.7*smoothstep(6250.,11800.,path);
+   // A shallow humid layer skims the water. Above it, facades and ridges
+   // retain their silhouette; the far boundary still fades completely.
+   float wet=humidity();
+   float depth=path*nearAir*(.59+.41*h)*(.71+.23*wet+.045*weather.x-.40*weather.y);
+   depth+=wet*.067*exp(-max(p.y,0.)*.028)*smoothstep(90.,1400.,path);
+   depth*=1.-relief*wet*(.21+.16*(1.-h));
+   depth+=3.7*smoothstep(6250.+wet*1200.,11800.,path);
    vec2 border=min(p.xz+vec2(8000.,9600.),vec2(11200.,9600.)-p.xz);
    depth+=6.*(1.-smoothstep(0.,1230.,min(border.x,border.y)));
    return mix(rgb,mistColor(normalize(ray)),1.-exp(-depth));
  }
+ vec3 aerial(vec3 rgb,vec3 p){return aerial(rgb,p,0.);}
  vec3 climate(vec3 rgb){
    return rgb*mix(mix(vec3(1.),vec3(.53,.685,.83),weather.x),vec3(.043,.079,.155),weather.y);
  }`;

@@ -107,7 +107,12 @@ function chart(g,go){
   $('categories').append(b);
  });
  $('query').oninput=render;
- $('query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)list.querySelector('button')?.click()};
+ $('query').onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing)return;
+  // close() restores focus before Enter's default activation runs.
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat)list.querySelector('button')?.click();
+ };
  $('map-open').onclick=()=>{
   g.assets.followCtl?.stop(false);
   filter=0;$('query').value='';dialog.showModal();render();$('map-close').focus();
@@ -166,7 +171,13 @@ export class Excursion{
    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();this.stop();return}
    if(/^(Arrow|[0-5fF])/.test(e.key))this.stop();
   },true);
-  window.addEventListener('hashchange',()=>this.stop());
+  window.addEventListener('hashchange',()=>{
+   if(!this.playing)return;
+   const link=location.href;
+   this.stop();
+   // Keep the incoming deep link for the guide's hashchange handler.
+   if(location.href!==link)history.replaceState(null,'',link);
+  });
  }
  visit(entry){
   const g=this.g,v=g.view;
@@ -245,7 +256,8 @@ export class Excursion{
  }
  stop(){
   if(!this.playing)return;
-  this.playing=false;this.g.view.tween=null;
+  this.playing=false;
+  this.g.assets.takeOver();
   document.body.classList.remove('cruising');
   $('chapter').hidden=true;$('cruise').setAttribute('aria-pressed','false');
   this.g.view.resize();

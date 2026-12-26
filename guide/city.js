@@ -90,7 +90,9 @@ function streets(data, parts, end){
     float lamps=mix(panes*step(.51,occupied),.13+.57*info.z,far);
     lamps*=mix(.12,1.,step(.18,info.z))*ao;
     vec3 gold=mix(vec3(1.8,.67,.15),vec3(1.22,.94,.55),info.z);
-    rgb=aerial(rgb,block)+weather.y*gold*((1.-top)*lamps+top*.12*pow(info.z,3.))
+    float damp=humidity()*far;
+    rgb*=mix(vec3(1.),mix(vec3(.58,.71,.80),vec3(.93,.96,1.),top),damp);
+    rgb=aerial(rgb,block,1.)+weather.y*gold*((1.-top)*lamps+top*.12*pow(info.z,3.))
            *exp(-distance(block,cameraPosition)*.00014)
            *(1.-smoothstep(7100.,12300.,distance(block,cameraPosition)));
     gl_FragColor=vec4(rgb,1.);

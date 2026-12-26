@@ -1,4 +1,4 @@
-import {season,sunlight,weather} from './sky.js';
+import {atmosphere,season,sunlight,weather} from './sky.js';
 import {TextureLoader,SRGBColorSpace} from 'three';
 
 // Scalar visibility, not surface colour. Rasterised from lake.glb and the
@@ -71,7 +71,7 @@ function dawnGround(s,plaster,lawn){
 // surfaces. Both eye and mirrored passes use their own path lengths, in metres.
 // No screen texture, depth pass or additional drawing is involved.
 const layers=new WeakMap();
-export function dawnAir(root,enabled){
+export function dawnAir(root,enabled,overview=false){
  if(!root)return;
  const visited=new Set();
  root.traverse(item=>{
@@ -81,21 +81,27 @@ export function dawnAir(root,enabled){
    visited.add(m);
    const old=layers.get(m);
    if(old){old.value=enabled;continue}
-   if(!enabled)continue;
-   const active={value:true};layers.set(m,active);
+   if(!enabled&&!overview)continue;
+   const active={value:enabled};layers.set(m,active);
    const bind=m.onBeforeCompile,key=m.customProgramCacheKey();
    const plaster=item.userData.original===3&&m.name==='灰泥';
    // Restrict this field to the shoreline mesh and the original DSM.
    const ground=item.userData.original===1&&m.name==='水岸 · 苔石'||
     item.name.includes('湖盆')&&(/^林带 /.test(m.name)||m.name==='岸草 · 结缕草');
    const lawn=ground&&m.name==='岸草 · 结缕草';
-   m.customProgramCacheKey=()=>key+(lawn?'-baidi-verge-v1':plaster?'-lake-plaster-v1':ground?'-lake-ground-v1':'-lake-air-v1');
+   m.customProgramCacheKey=()=>key+(overview?'-overview':'')+(lawn?'-baidi-verge-v1':plaster?'-lake-plaster-v1':ground?'-lake-ground-v1':'-lake-air-v1');
    m.onBeforeCompile=function(s,r){
     bind.call(this,s,r);
     if(!s.vertexShader.includes('#include <fog_vertex>')||
        !s.fragmentShader.includes('#include <fog_fragment>')||
        !s.fragmentShader.includes('#include <tonemapping_fragment>'))return;
     Object.assign(s.uniforms,{dawnEnabled:active,airMix:season,airSun:sunlight,skyWeather:weather});
+    // The old shoreline trees share the CHMv2 atmosphere in both overview
+    // passes. Detail mode keeps the original close-range lighting below.
+    if(overview){
+     Object.assign(s.uniforms,{weather,season,sunlight});
+     s.fragmentShader=atmosphere+'\n'+s.fragmentShader;
+    }
     if(ground||plaster)dawnGround(s,plaster,lawn);
 
     s.vertexShader='varying vec3 sightLine;\n'+s.vertexShader.replace('#include <fog_vertex>',`
@@ -103,12 +109,13 @@ export function dawnAir(root,enabled){
      sightLine=mvPosition.xyz*mat3(viewMatrix);
     `);
     s.fragmentShader='varying vec3 sightLine;uniform bool dawnEnabled;uniform vec3 airMix,airSun,skyWeather;\n'+s.fragmentShader
-    .replace('#include <fog_fragment>',`
+    .replace('#include <fog_fragment>',overview?'':`
      if(!dawnEnabled){
       #include <fog_fragment>
      }
     `).replace('#include <tonemapping_fragment>',`
      #ifdef USE_FOG
+     ${overview?'if(!dawnEnabled)gl_FragColor.rgb=aerial(gl_FragColor.rgb,cameraPosition+sightLine);':''}
      if(dawnEnabled){
       float h=clamp((cameraPosition.y+sightLine.y-1.)/257.,0.,1.);
       float coeff=dot(airMix,vec3(.00049,.00038,.00051))*mix(1.,.59,smoothstep(.0,.93,h));

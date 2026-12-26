@@ -3,6 +3,7 @@
 import {TextureLoader, MeshBasicMaterial, DataTexture, RedFormat, RepeatWrapping, LinearFilter, LinearMipMapLinearFilter} from 'three';
 
 import {atmosphere,season,sunlight,weather} from './sky.js';
+import {dawnAir} from './air.js';
 import {rainGLSL,reflectScene} from './water.js';
 import {WebGLRenderTarget,PerspectiveCamera,Matrix4} from 'three';
 function grain(){
@@ -112,6 +113,7 @@ function relief(tex,noise,liquid,pass){
  return mat;
 }
 export function basinLayer(view){
+ dawnAir(view.glb,false,true);
  const state={ready:false,active:false},items=[],noise=grain();
  let tex,earth,lake,disposed=false;
  const pass={v:view,rt:new WebGLRenderTarget(640,384),projection:new Matrix4(),eye:new PerspectiveCamera(),count:0};

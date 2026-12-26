@@ -28,16 +28,18 @@ body:not(.is-flat) #spotnav{max-width:656px}
 #rail #quality{border-radius:12px}
 #stage .spot-tag{
  writing-mode:horizontal-tb;letter-spacing:.1em;font-size:15px;padding:0 10px;line-height:1;
+ transition:opacity .14s,background .18s,color .18s;
  height:44px;font-weight:500;border-radius:12px;transform:translate(-50%,calc(-100% - 13px))
 }
 #stage .spot-tag::before{width:7px;height:7px;bottom:-19px;left:50%;border-color:var(--silk);background:#db613f;box-shadow:0 0 0 4px #ffe0b759}
 #stage .spot-tag::after{height:12px;bottom:-12px;left:50%;background:#fffceb}
 #map-back{position:fixed;top:102px;left:18px;z-index:8;padding-inline:12px;font-size:13px;border-radius:22px}
-.is-flat :is(#map-open,#map-back),.solo :is(#rail,#map-open,#map-back),.cruising :is(#lens-bar,#spotnav,#map-back,#veil){display:none!important}
-#chapter{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;gap:17px;align-items:center;padding:5px 8px 5px 20px;z-index:9;border-radius:32px;white-space:nowrap}
+.is-flat :is(#map-open,#map-back),.solo :is(#rail,#map-open,#map-back),.cruising :is(#lens-bar,#spotnav,#map-back,#veil,#foot){display:none!important}
+#chapter{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;gap:17px;align-items:center;padding:5px 8px 5px 20px;z-index:11;border-radius:32px;white-space:nowrap}
 #chapter strong{font:21px var(--serif);letter-spacing:.14em}
 #chapter small{color:var(--gold);font:14px Georgia}
-#chapter button{padding:0 12px;border-radius:24px;background:#ffffff1a;font-size:13px}
+#land{position:relative;padding:0 12px;border-radius:0;font-size:13px}
+#land::before{content:"";position:absolute;inset:0;border-radius:24px;background:#ffffff1a;pointer-events:none}
 #atlas{
  width:min(970px,95vw);background:linear-gradient(128deg,#143537ec,#0c2429e8);backdrop-filter:blur(22px);
  border-color:#fff3;box-shadow:0 28px 100px #05161761;color:var(--silk);padding:20px 26px 26px

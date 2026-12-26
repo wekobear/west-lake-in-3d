@@ -438,8 +438,9 @@ class ThreeView {
     this.controls.target.copy(this.center);
     this.controls.addEventListener('change',()=>{this.dirty=true;});
     this.controls.addEventListener('start', () => {
-      this.tween=null;
-      this.guide.trip.stop();
+      if(this.guide.trip.playing)this.guide.trip.stop();
+      else if(this.guide.assets.pendingView)this.guide.assets.takeOver();
+      else this.tween=null;
     });
 
     this.raycaster = new THREE.Raycaster();
@@ -460,6 +461,7 @@ class ThreeView {
 
   initLabels() {
     this.labelEls = {};
+    this.tagObstacles = [...document.querySelectorAll('#rail,#brand,#hours,#viewnav,#map-back,#spotnav,#foot,#foot a')];
     SPOT_IDS.forEach((id) => {
       const p = viewSpot(this.guide.data,id);
       if (!p) return;
@@ -842,7 +844,11 @@ class ThreeView {
       if(follow?.state)follow.frame(this,now);else waterClock?.tick(now);
       // Keep the preceding completed frame until the new draw list is ready.
       if(this.guide.assets.pendingView&&this.painted&&!this.tween)return;
-      const active=this.guide.assets.active;
+      const assets=this.guide.assets;
+      // Zooming or panning away from a mounted scene must restore the full
+      // basin before selecting lights, foliage, reflection and LOD for this draw.
+      if(assets.active?.site&&!assets.nearSite(this,assets.active.site))assets.takeOver();
+      const active=assets.active;
       this.daylight.update(now,active);
       if(!REDUCED&&(!active||weather.value.x>0)){
         weather.value.z=now*.001;this.dirty=true;
@@ -853,23 +859,33 @@ class ThreeView {
       // 景名题签投影
       const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
       this.camera.getWorldDirection(camDir);
-      const shown=[];
+      // Place first, then read the actual transformed rectangles in one layout pass.
+      const projected=[];
       Object.values(this.labelEls).forEach(({ el, pos }) => {
         tmp.copy(pos).sub(this.camera.position);
         const dist = tmp.length();
         const front = tmp.dot(camDir) > 0;
-        if (!front) { el.style.opacity=0;el.style.pointerEvents="none"; el.classList.add('hidden'); return; }
-        el.classList.remove('hidden');
-        tmp.copy(pos).project(this.camera);
-        el.style.left = `${((tmp.x * 0.5 + 0.5) * w).toFixed(1)}px`;
-        el.style.top = `${((-tmp.y * 0.5 + 0.5) * h).toFixed(1)}px`;
-        const x=(tmp.x*.5+.5)*w,y=(.5-tmp.y*.5)*h;
-        const muted=Boolean(this.guide.spot)||!!this.guide.trip.playing||dist<480||
-          x<44||x>w-72||y<(w<960?152:125)||y>h-89||
-          shown.some(([a,b])=>Math.abs(x-a)<98&&Math.abs(y-b)<49);
-        if(!muted)shown.push([x,y]);
-        el.style.opacity=muted?'0':'1';el.style.pointerEvents=muted?'none':'auto';el.tabIndex=muted?-1:0;
+        const show=front&&dist>=480&&!this.guide.spot&&!this.guide.trip.playing;
+        if(show){
+          tmp.copy(pos).project(this.camera);
+          el.style.left = `${((tmp.x * 0.5 + 0.5) * w).toFixed(1)}px`;
+          el.style.top = `${((-tmp.y * 0.5 + 0.5) * h).toFixed(1)}px`;
+        }
+        projected.push({el,show});
       });
+      const blocked=projected.some(p=>p.show)?
+        this.tagObstacles.map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height):[];
+      for(const p of projected)if(p.show)p.rect=p.el.getBoundingClientRect();
+      for(const {el,rect:r} of projected){
+        const clear=gap=>r&&r.left>=gap&&r.top>=gap&&r.right<=w-gap&&r.bottom+20<=h-gap&&
+          !blocked.some(b=>r.left<b.right+gap&&r.right>b.left-gap&&r.top<b.bottom+gap&&r.bottom+20>b.top-gap);
+        const safe=clear(0),visible=safe&&clear(6);
+        if(visible)blocked.push(r);
+        // Fade in the safety margin, but never paint or hit-test under a control.
+        el.classList.toggle('hidden',!safe);
+        el.style.opacity=visible?'1':'0';el.style.pointerEvents=visible?'auto':'none';
+        el.tabIndex=visible?0:-1;
+      }
 
       // 北标随动：箭头指向世界北方在屏幕上的投影（画面上方为北时角度为 0）
       if (this.northNeedle) {
@@ -1112,16 +1128,17 @@ class FlatView {
   updateZoomStyles() {
     const u = this.vb.w;
     const dot = u * 0.0075;
+    const area=this.svg.getBoundingClientRect();
+    const scale=Math.min(area.width/u,area.height/this.vb.h)||1;
     Object.values(this.spotEls).forEach((g) => {
-      const scale=Math.min(this.svg.clientWidth/this.vb.w,this.svg.clientHeight/this.vb.h);
-      g.querySelector('circle.hit').setAttribute('r',Math.max(dot*4.2,22/(scale||1)));
+      g.querySelector('circle.hit').setAttribute('r',Math.max(dot*4.2,22.01/scale));
       g.querySelector('circle.dot').setAttribute('r', dot);
       g.querySelector('circle.halo').setAttribute('r', dot * 2.6);
       g.querySelector('circle.halo').setAttribute('stroke-width', dot * 0.45);
       const t = g.querySelector('text');
       const rel=(g.transform.baseVal.getItem(0).matrix.e-this.vb.x)/u;
       t.setAttribute('text-anchor',rel<.09?'start':rel>.91?'end':'middle');
-      g.style.display=this.guide.route!=null && !g.classList.contains('active')?'none':'';
+      g.style.display='';
       if(!this.guide.spot&&innerWidth<641){
        const id=Object.keys(this.spotEls).find(k=>this.spotEls[k]===g);
        if(id==='su'||id==='lei'){
@@ -1131,6 +1148,20 @@ class FlatView {
       t.setAttribute('font-size', Math.max(13/(scale||1),u * (innerWidth<641?.031:.017)));
       t.setAttribute('y', -dot * 2.4);t.style.paintOrder='stroke';t.style.stroke='#f7f3e5';t.style.strokeWidth=u*.004;
     });
+    // A meet viewBox may expose points beyond its nominal bounds. Measure the
+    // complete label + disk against the rendered SVG after folds and resizes.
+    const points=Object.values(this.spotEls).map(g=>[g,g.getBoundingClientRect()]);
+    const obstacles=[$('#viewnav'),$('#brand'),this.north,$('#spotnav'),$('#foot'),this.scalebar]
+      .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+    for(const [g,r] of points){
+      const active=g.classList.contains('active');
+      const visible=(this.guide.route==null||active)&&r.width>0&&
+        r.left>=area.left+2&&r.right<=area.right-2&&r.top>=area.top+2&&r.bottom<=area.bottom-2&&
+        !obstacles.some(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top);
+      if(!visible)g.style.display='none';
+      g.setAttribute('aria-hidden',String(!visible));
+      g.setAttribute('tabindex',visible?'0':'-1');
+    }
     (this.zoomParts || []).forEach(({ el, kind }) => {
       if (kind === 'ridge') el.setAttribute('stroke-width', u * 0.004);
       else if (kind === 'ridgeLabel') { el.setAttribute('font-size', u * 0.012); }
@@ -1211,7 +1242,9 @@ class FlatView {
     if (!p) return;
     this.routeVisible(id, null);
     Object.entries(this.spotEls).forEach(([k, g]) => g.classList.toggle('active', k === id));
-    const w = clamp(this.fullVB.w * 0.4, 420, this.fullVB.w);
+    // Reserve space on both sides of the local frame for the neighbouring
+    // 白堤 markers even in the 222 px left above the expanded reading panel.
+    const w = clamp(this.fullVB.w * (innerWidth<641?.52:.4), 420, this.fullVB.w);
     const h = w * (this.fullVB.h / this.fullVB.w);
     this.setVB({ x: p[0] - w / 2, y: -p[1] - h / 2, w, h }, !instant);
   }

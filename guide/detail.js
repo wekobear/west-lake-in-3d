@@ -426,6 +426,19 @@ export class InteractiveLake{
   if(total){bar.max=total;bar.value=done}
   else bar.removeAttribute('value');
  }
+ nearSite(v,site){
+  const eye=v.camera.position;
+  return Math.abs(eye.y)<1500&&eye.distanceToSquared(site)<1500*1500;
+ }
+ takeOver(){
+  const v=this.g.view;
+  // An unfinished approach has no usable close-up. clear() in go() retires
+  // the generation, restores the overview materials and clears the URL.
+  if(this.pendingView||this.active?.site&&!this.nearSite(v,this.active.site)){
+   this.g.go('overview');
+  }else ++this.ticket; // keep an already mounted, nearby scene under user control
+  v.tween=null;v.dirty=true;
+ }
  clear(){
   this.progress(null);
   this.inspect.reset();
@@ -562,13 +575,18 @@ export class InteractiveLake{
     this.progress('精细模型　'+(++done)+' / '+keep.size,done,keep.size)
    }};
    const [ridge,plants,probes]=await Promise.all([hills,trees,key.startsWith('G')&&v.renderer.capabilities.isWebGL2?hallData():null,...Array.from({length:mobile()?4:5},step)]);
-   if(serial!==this.ticket){releaseGroup(ridge);releaseGroup(plants);return}
-   // Keep the overview moving during IO. Swap LOD only on the final approach.
-   while(v.tween&&v.camera.position.distanceTo(a)>180&&serial===this.ticket&&!v.disposed)
+   const current=()=>serial===this.ticket&&g.view===v&&!v.disposed;
+   const arrived=()=>item||v.camera.position.distanceToSquared(a)<=180*180&&this.nearSite(v,b);
+   // A missing tween can equally mean the flight was cancelled. Check the
+   // actual eye and destination again after IO and every animation yield.
+   while(current()&&!arrived()&&v.tween)
     await new Promise(requestAnimationFrame);
-   if(serial!==this.ticket||v.disposed){releaseGroup(ridge);releaseGroup(plants);return}
+   if(!current()||!arrived()){
+    releaseGroup(ridge);releaseGroup(plants);
+    if(current())this.takeOver();
+    return
+   }
    node.add(plants,ridge);
-   if(serial!==this.ticket)return;
    let total=0,placed=0;
    for(let [id,indices] of plan){
     const rec=d.src[id];const meshes=this.files.get(rec.file).get(+id);
@@ -604,7 +622,7 @@ export class InteractiveLake{
     water.castShadow=false;water.receiveShadow=false;
    }
    v.scene.add(node);node.updateMatrixWorld(true);
-   this.active={v,root:node,old,placed,total,plan,names,bg:v.scene.background,fog:v.scene.fog};
+   this.active={v,root:node,old,placed,total,plan,names,site:item?null:b.clone(),bg:v.scene.background,fog:v.scene.fog};
    if(probes)this.active.hall=new Hall(v,node,probes,key);
    this.light(v,a,b,key,water);
    this.active.air=!item;
