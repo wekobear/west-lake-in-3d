@@ -9,3 +9,10 @@ __pycache__/
 .venv/
 .DS_Store
 data/processed/
+# Read-only archival assets cached for standalone local walkthrough
+/guide/detail/
+/guide/film/
+/guide/frames/
+/guide/lake.glb
+/guide/bosque.bin
+/guide/crowns.bin
