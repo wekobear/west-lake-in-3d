@@ -156,7 +156,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.weather()
         try:
             path = resource(self.path)
-            if path.suffix not in PUBLIC_TYPES and path not in (ROOT / 'index.html', ROOT / 'vendor/LICENSE'):
+            if path.suffix not in PUBLIC_TYPES and path not in (ROOT / 'index.html', ROOT / 'roam.html', ROOT / 'sources.html', ROOT / 'vendor/LICENSE'):
                 raise PermissionError
             stat = path.stat()
             # Filter the mounted read-only archive too. All HTTP validators

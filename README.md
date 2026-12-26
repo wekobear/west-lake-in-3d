@@ -14,6 +14,20 @@
 
 [导览与资产](guide/README.md) · [验收方法](tests/README.md) · [视觉与数据](docs/v0.2-visual-api-blueprint.md) · [气象与坐标](docs/API-LAYERS-SPEC.md) · [Blender 续拍草案](blender_r63/README.md)
 
+## 第一人称湖上漫游 · v0.2.1 本地候选
+
+双击 [启动.command](./guide/启动.command)，或用 `XH_PORT=5230 python3 guide/local.py --open` 启动。服务运行后可从[断桥](http://127.0.0.1:5230/roam.html)、[白堤树荫](http://127.0.0.1:5230/roam.html?spot=bai)或[空中看雷峰塔](http://127.0.0.1:5230/roam.html?spot=lei&mode=fly&hour=late)进入。[操作与重建](./guide/README.md) · [数据与署名](./guide/sources.html) · [本地 12 源清单](./guide/geo/geo.json)
+
+## 地图与遥感数据工作台
+
+[西湖七源实测对齐报告](./docs/西湖七源实测对齐报告.md) · [R63+ 局部坐标与岸线](./data/alignment/r63_reference.json) · [东岸建筑复核清单](./data/alignment/building_review.json)
+
+截至 2026-12-26，12 源 18 个原件均已校验。七源报告记录第一轮对齐。原件与中间产物保留在本机，漫游加载预先生成的地理资产。
+
+[老板 API 配置清单](./docs/老板API配置清单.md) · [12 项实测与拉取说明](./docs/数据源实测与拉取说明.md) · [参考账号迭代思路](./docs/参考账号迭代思路拆解.md)
+
+在项目根目录运行 `python3 scripts/check_geo_apis.py` 做小样本联网预检，加 `--dry-run` 可离线查看配置。运行 `python3 scripts/plan_westlake_fetch.py` 查看双框、目录和体积。两条命令默认均不下载大包。公开数据无需配置，只有可选的云端裁图需要本机 `.env.local`。
+
 ## 原始建档
 
 原始建档记录 2026 年 12 月 13 日封存的 `v0.1.1`。五景精模与导览为 R62，全湖底模沿用 R47。完整影片为 R61，实拍感盲评未通过。R62 白堤复拍仅存 86 帧，未剪入全片。

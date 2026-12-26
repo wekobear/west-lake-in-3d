@@ -9,7 +9,7 @@ export class LakeReflection{
   this.projection=new T.Matrix4();
   this.mat=new T.ShaderMaterial({
     defines:terrace?{TERRACE_VIEW:1}:{},
-    uniforms:{weather,skyTime:season,skyDir:sunlight,
+    uniforms:{weather,roamPhase:{value:0},skyTime:season,skyDir:sunlight,
      towers:{value:v.guide.data.towers.map(([x,y])=>new T.Vector2(x,-y))},
      vessel:{value:new T.Vector4(529.576,-1540.185,.594,-.805)},mirror:{value:this.rt.texture},clip:{value:this.projection}},
     side:T.DoubleSide,
@@ -37,7 +37,7 @@ export class LakeReflection{
                   +energy.z*(tensor(key4.yz)+tensor(key5.yz));
      #endif
      point=w.xyz;reflected=clip*w;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:rainGLSL+`uniform vec3 skyTime,skyDir;
+    fragmentShader:rainGLSL+`uniform float roamPhase; uniform vec3 skyTime,skyDir;
     uniform vec2 towers[3];
     uniform vec4 vessel;
     uniform mat4 clip; uniform mat4 projectionMatrix; uniform sampler2D mirror; varying vec3 point; varying vec4 reflected;
@@ -132,7 +132,7 @@ export class LakeReflection{
       vec2 q=point.xz;
       float dist=distance(cameraPosition,point);
       float fade=1./(1.+.016*dist);
-      float N=dot(q,vec2(.33,.94)),T=dot(q,vec2(.94,-.33));
+      float N=dot(q,vec2(.33,.94))+roamPhase*.24,T=dot(q,vec2(.94,-.33))-roamPhase*.071;
       #ifdef BRIDGE_WAVE
        N+=phase*.32; T-=phase*.093;
        q+=phase*vec2(-.078,.361);
@@ -148,7 +148,7 @@ export class LakeReflection{
       float chop=.62*sin(18.2*N-6.2*T+3.4*swell)+.54*sin(29.7*N+13.8*T+.9*sin(8.1*T));
       float a=.33*swell+.31*sin(11.7*N+1.7*T+3.2*sin(2.4*T))+.91*chop;
       float b=.63*cos(11.3*N-9.2*T+3.71*sin(4.6*T))+.48*cos(19.6*N+12.5*T+.9*swell);
-      float shortWave=noise2(q*vec2(16.8,25.7)+warp*.67);
+      float shortWave=noise2(q*vec2(16.8,25.7)+warp*.67+roamPhase*.7);
       float ripple=micro*(sin(52.71*N+23.64*T+3.43*a)+.5*cos(72.5*N-24.6*T+4.6*b));
       #ifdef TERRACE_VIEW
       // Filter frequencies once a pixel spans a significant fraction of a wavelength.
@@ -317,6 +317,15 @@ export class LakeReflection{
       water=mix(water,halo,distanceHaze);
       water*=1.-.34*contact;
       water+=vec3(.0008,.0016,.0035)*(1.-shade);
+      #ifdef ROAM
+       float overlook=smoothstep(9.,180.,cameraPosition.y);
+       float clouds=0.5+0.5*noise2(point.xz*.002);
+       vec3 lake=mix(vec3(.023,.109,.090),vec3(.079,.239,.221),clouds);
+       float sunlight=pow(max(0.,dot(reflect(-eye,filmNormal),skyDir)),380.);
+       water=mix(water,lake,overlook*incidence*.76);
+       water+=vec3(1.,.87,.55)*sunlight*1.6;
+       water=mix(water,halo,1.-exp(-dist*.000115));
+      #endif
       gl_FragColor=vec4(water,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

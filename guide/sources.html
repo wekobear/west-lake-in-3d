@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据与署名 · 西湖入画</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f3e9;color:#243c35;font:16px/1.82 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:740px;margin:auto;padding:clamp(22px,6vw,62px) 24px 100px}h1,h2{font-family:"Songti SC",serif;letter-spacing:.06em;line-height:1.3}h1{font-size:36px;margin:38px 0 15px}h2{font-size:22px;margin:35px 0 14px}
+a{color:#155748;text-underline-offset:.24em}small{display:block;color:#66746c;line-height:1.6;margin:12px 0}section{border-top:1px solid #31493630;margin-top:30px}p{margin:12px 0}header{display:flex;justify-content:space-between;font-size:14px}header b{color:#953c2e;letter-spacing:.15em}
+</style>
+</head>
+<body><main>
+<header><a href="roam.html">← 返回湖上漫游</a><b>西湖入画</b></header>
+<h1>这片湖山如何重建</h1>
+<p>漫游以西湖湖面为高度零点，按米还原视线和移动距离。湖盆和五景采用项目原有的 R47 底模和 R62 精模，远山、岸线、建筑与绿地结合下列 12 个数据来源重新计算。数据年代不同，画面呈现的是近似景观。</p>
+<section><h2>水岸和地势</h2>
+<p>西湖水域取自 <a href="https://www.openstreetmap.org/relation/2308774">OpenStreetMap 关系 2308774</a>。叠加<a href="https://download.geofabrik.de/asia/china/zhejiang.html">浙江省 Geofabrik 数据</a>，校对岸线、建筑轮廓和步行边界。小瀛洲按新旧水陆差异局部修补。步道可走范围以模型为准。</p>
+<small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Open Database License 1.0</small>
+<p><a href="https://registry.opendata.aws/copernicus-dem/">Copernicus DEM GLO-30</a> 提供山脊高度。<a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Sentinel-2 L2A</a> 使用 2026 年 11 月 30 日的红绿蓝波段和场景分类层，经筛选和调色后用于地表。<a href="https://doi.org/10.5281/zenodo.7254221">ESA WorldCover 2021 v200</a> 区分林地、建成区和水面。</p>
+<small>Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Contains modified Copernicus Sentinel data (2026). ESA WorldCover 10 m 2021 v200 © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.</small>
+<p><a href="https://openaerialmap.org/">OpenAerialMap</a> 的 3 份原件中有 2 份内容相同。按内容去重后只统计分辨率和波段均值，未用于近景贴图。</p></section>
+<section><h2>街区和建筑</h2>
+<p>以建筑标注为先，其次参考 <a href="https://zenodo.org/records/12674244">3D-GloBFP 第三版浙江数据</a>的邻近楼高、<a href="https://zenodo.org/records/7923866">CNBH-10m</a> 2020 年高度和 <a href="https://human-settlement.emergency.copernicus.eu/ghs_buH2023.php">JRC GHS-BUILT-H R2023A</a> 的 2018 年街区均高。山林和园林内没有标注的楼高作了低层化处理，部分缺测体块采用 6.6 米估值。</p>
+<p>采样 <a href="https://data.mendeley.com/datasets/k387xkyc5f/1">Hznu Facade Dataset v1</a> 的 33 份立面影像和标注，用于墙色和窗墙比例。屋顶和窗格按轮廓生成，具体建筑外观为推算。</p></section>
+<section><h2>树木和步行体验</h2>
+<p><a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">WRI / Meta CHMv2</a> 提供林冠高度，<a href="https://doi.org/10.57760/sciencedb.07049">UGS-1m V2</a> 杭州图幅提供城市绿地。保留原有两堤与五景的近景树木位置，周边树冠按覆盖、高度和视距分级生成。游船、光照和风动为场景动画。</p>
+<p>视点高 1.62 米，步速上限每秒 1.4 米。小瀛洲、雷峰塔南阶各有独立入口。换景、升降和降落不累计步行距离。落点取最近的可行走表面。</p></section>
+<section><h2>本地记录</h2>
+<p><a href="geo/geo.json">18 个原件的摘要、派生资产与统计</a>　<a href="vendor/LICENSE">Three.js 许可</a></p>
+<p><a href="roam.html?spot=bai">从白堤柳荫下出发 →</a></p>
+</section>
+</main></body></html>

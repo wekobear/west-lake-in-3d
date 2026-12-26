@@ -1,9 +1,21 @@
-/scratch/
+.env
+.env.local
+.env.*
+!.env.example
+data/raw/
+scratch/
+__pycache__/
+*.py[cod]
+*.blend*
+Thumbs.db
+render-frames/
+.venv/
+.DS_Store
+data/processed/
+# Read-only archival assets cached for standalone local walkthrough
 /guide/detail/
 /guide/film/
 /guide/frames/
 /guide/lake.glb
-/guide/crowns.bin
 /guide/bosque.bin
-__pycache__/
-.DS_Store
+/guide/crowns.bin

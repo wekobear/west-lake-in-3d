@@ -280,6 +280,13 @@ function texFill(texture,uri){
 // GPU object once the file arrives; the next frame re-allocates at full size.
 const TEX_PREFILL=new WeakSet();
 export class InteractiveLake{
+ // The walking view reuses the GLB decoder and material bindings without the
+ // catalog, dialog handlers or orbit controls.
+ static geometryBank(model,view){
+   return Object.assign(Object.create(this.prototype),{
+     model,g:{view},files:new Map(),pending:new Map(),textures:new Map(),mats:new Map()
+   })
+ }
  constructor(g){
   this.g=g;this.files=new Map();this.pending=new Map();this.textures=new Map();this.mats=new Map();this.ticket=0;this.active=null;this.mirror=null;
   g.closeup=key=>this.enter(String(key));

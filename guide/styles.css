@@ -231,3 +231,7 @@ body:has(#panel:not([hidden])) .spot-tag{visibility:hidden}
  #hours{left:40%;top:var(--inset)}
  #hours svg{display:none}
 }
+
+#roam-link{position:fixed;z-index:6;top:92px;left:24px;text-decoration:none;padding:0 16px;line-height:44px;min-height:44px;font-size:14px;letter-spacing:.08em;background:#174b43;color:#fffcf1;border-radius:14px;box-shadow:0 3px 18px #08342730}
+@media(max-width:960px){#roam-link{left:12px;top:122px;font-size:12px;padding:0 12px}}
+body.song-world #roam-link,body.fullmodel #roam-link,body:has(#lens-bar:not([hidden])) #roam-link{display:none}

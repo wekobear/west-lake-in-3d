@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>西湖入画 · 湖上漫游</title>
+<meta name="theme-color" content="#183732">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a63a2b'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='17' fill='white'%3E湖%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="roam.css">
+<link rel="modulepreload" href="./vendor/three.module.js">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<svg id="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="walk" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m5 13 2-4 5-2 3 5 4 1m-7-6-2 8 4 2 2 5m-6-7-2 4-4 2"/></symbol>
+ <symbol id="fly" viewBox="0 0 24 24"><path d="M2 7q6 0 10 5 3-7 10-9-5 6-6 11l-5 1-3 5-1-5-4-3 5 1z"/></symbol>
+ <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
+ <symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 .5c0 2.5-3 2.5-3 4.5m0 3h.01"/></symbol>
+ <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></symbol>
+ <symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+</svg>
+<canvas id="world" tabindex="0" aria-label="西湖第一人称三维漫游，拖动环顾，按 W A S D 移动，按 F 切换飞行"></canvas>
+<div class="edge"></div>
+<main id="hud" inert>
+ <header>
+  <div class="name"><b>湖</b><h1>西湖入画</h1></div>
+  <nav class="glass">
+   <button id="hour" title="切换光影" aria-label="切换光影"><svg><use href="#sun"/></svg><span>晴昼</span></button>
+   <a id="atlas" href="index.html" title="五景导览与精模图鉴" aria-label="五景导览与精模图鉴"><svg><use href="#map"/></svg><span>导览</span></a>
+   <button id="instructions" aria-label="操作说明"><svg><use href="#help"/></svg></button>
+   <button id="fullscreen" aria-label="切换全屏"><svg><use href="#full"/></svg></button>
+  </nav>
+ </header>
+ <div id="sunmenu" class="glass" hidden>
+  <button data-hour="dawn">晨雾</button><button data-hour="noon" aria-pressed="true">晴昼</button><button data-hour="late">斜阳</button><button data-hour="dusk">夕照</button>
+ </div>
+ <div id="compass" aria-hidden="true"><i>北</i><span></span></div>
+ <div id="place">
+  <small id="district">白堤 · 北段</small>
+  <div class="place-line"><h2 id="title">断桥残雪</h2><button id="prev" aria-label="上一景"><svg><use href="#back"/></svg></button><button id="forward" aria-label="下一景"><svg><use href="#next"/></svg></button></div>
+  <div id="meter"><span id="metric">步行 0.0 米</span><i></i><span id="clock">00:00</span></div>
+ </div>
+ <div id="modes" class="glass"><button id="onfoot" aria-pressed="true"><svg><use href="#walk"/></svg>步行</button><button id="aloft" aria-pressed="false"><svg><use href="#fly"/></svg>飞天</button></div>
+ <div id="hint"><span><kbd>W A S D</kbd> 移动</span><span>拖动环顾</span><span id="context"><kbd>F</kbd> 飞天</span></div>
+ <button id="mini" class="glass" aria-label="打开湖区地图，选择景点"><canvas width="350" height="350"></canvas><span>五景地图 <svg><use href="#next"/></svg></span></button>
+ <div id="joystick" role="group" aria-label="拖动摇杆移动"><i></i></div>
+ <div id="height" hidden><button id="rise" aria-label="上升"><svg><use href="#up"/></svg></button><button id="sink" aria-label="下降"><svg><use href="#up"/></svg></button></div>
+ <div id="note" role="status"></div>
+</main>
+<dialog id="chooser">
+ <div class="heading"><h3>湖山五景</h3><button aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+ <div class="plan"><canvas id="mapcanvas" width="800" height="800" aria-label="西湖岸线与当前位置"></canvas><div id="sites"></div></div>
+ <button class="stroll" id="willow"><svg><use href="#walk"/></svg>从白堤柳荫下出发<svg><use href="#next"/></svg></button>
+ <p>点景名可保留当前模式直达，换景不计入里程。</p>
+</dialog>
+<dialog id="tips">
+ <div class="heading"><h3>游湖指南</h3><button aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+ <dl>
+  <dt>移动</dt><dd>按住 W A S D 或方向键，触屏用左下摇杆。拖动画面环顾，滚轮调整视野。</dd>
+  <dt>步行</dt><dd>全速约 1.4 米／秒，视线高 1.62 米。可在已建步道和桥面行走。到水边或尽头时，转向或切换飞天。</dd>
+  <dt>飞天</dt><dd>按 F 或点击飞天升空。E 上升、Q 下降，按住 Shift 加速。切回步行会落在附近的可走路段。</dd>
+  <dt>换景</dt><dd>数字键 1 至 5 或五景地图直达。按 R 返回当前景点，H 隐藏或显示界面。导览内可查游线、图鉴、影片。</dd>
+ </dl>
+ <p>景观为多源数据与艺术建模复原，部分建筑、植被和步行范围为估算。<a href="sources.html">数据与署名</a></p>
+</dialog>
+<div id="loader"><div class="name"><b>湖</b><h1>西湖入画</h1></div><progress value="0" max="100"></progress><output>正在铺开湖面</output><a href="index.html?flat=1" hidden>打开平面导览</a></div>
+<script type="module" src="roam.js"></script>
+</body></html>

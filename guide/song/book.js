@@ -7,7 +7,7 @@ export function openBook(world) {
   dialog.id = 'anthology'
   dialog.setAttribute('aria-label','湖山志')
   dialog.innerHTML = `
-    <header><h2>湖山志</h2><button aria-label="关闭湖山志">×</button></header>
+    <header><h2>湖山志</h2><a href="roam.html">步行 · 飞天</a><button aria-label="关闭湖山志">×</button></header>
     <div class="choices"><select aria-label="卷册"></select><select aria-label="篇目"></select></div>
     <article></article>
     <footer><button id="take">依此取景</button><button id="inspect">模型图鉴</button>
