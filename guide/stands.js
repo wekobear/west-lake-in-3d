@@ -1,4 +1,4 @@
-import {standDistance,canopyPatch} from './grove.js';
+import {standBatches,standDistance,canopyPatch} from './grove.js';
 import * as T from 'three';
 let shared;
 // Far stands used to draw baked albedo with no light response, so backlit
@@ -36,16 +36,19 @@ export async function forest(model,trs,skip,eye,aim,dusk=false,checkpoint){
    groups.get(k).push(j)
   }
  }
- for(const [k,indices] of groups){
-  await checkpoint();
-  const g=parts.get(k),mesh=new T.InstancedMesh(g,material,indices.length);
-  let p=0;for(const j of indices){
-   if(!(p%1024))await checkpoint();
-   mesh.setMatrixAt(p,tmp.fromArray(trs,j*16));
-   const v=Math.sin(j*1.023)*.17+Math.cos(j*.712)*.13;
-   mesh.setColorAt(p++,color.setRGB(.96+v*1.14,.93+v*.6,1.12+v*.3))
+ for(const [k,group] of groups){
+  const g=parts.get(k);
+  for(const indices of standBatches(group,g,trs,eye,dusk?1800:0)){
+   await checkpoint();
+   const mesh=new T.InstancedMesh(g,material,indices.length);
+   let p=0;for(const j of indices){
+    if(!(p%1024))await checkpoint();
+    mesh.setMatrixAt(p,tmp.fromArray(trs,j*16));
+    const v=Math.sin(j*1.023)*.17+Math.cos(j*.712)*.13;
+    mesh.setColorAt(p++,color.setRGB(.96+v*1.14,.93+v*.6,1.12+v*.3))
+   }
+   mesh.userData.placements=indices;mesh.computeBoundingSphere();root.add(mesh)
   }
-  mesh.userData.placements=indices;mesh.computeBoundingSphere();root.add(mesh)
  }
  return root
 }

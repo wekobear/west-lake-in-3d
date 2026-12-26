@@ -208,7 +208,7 @@ export class Excursion{
   $('map-open').focus({preventScroll:true});
  }
  start(){
-  this.playing=true;
+  this.timeline=[];this.playing=true;
   document.body.classList.add('cruising');
   $('cruise').setAttribute('aria-pressed','true');
   $('chapter').hidden=false;
@@ -217,18 +217,23 @@ export class Excursion{
  begin(i){
   this.index=i;this.arrived=null;
   const [,id,key,caption,,custom]=scenes[i];
+  const stage=this.g.assets.staged;
+  if(stage&&key===stage.key&&id===stage.spot)stage.timing.chapterSwitch=performance.now();
   const el=$('chapter');
   el.querySelector('small').textContent=String(i+1).padStart(2,'0')+' / 09';
   el.querySelector('strong').textContent=caption;
   if(!reduced.matches)el.querySelector('strong').animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:650});
   this.g.go(id||'overview',false,{key,pose:custom,duration:3450});
   if(id)this.g.assets.full(true);
-  else if(custom)this.g.view.tweenCamera(...custom,2450);
-  this.g.view.resize();
+  else{
+   if(custom)this.g.view.tweenCamera(...custom,2450);
+   this.prepareNext();
+  }
+  if(!i)this.g.view.resize();
  }
  prepareNext(){
   const next=scenes[this.index+1];
-  if(next?.[1])this.g.assets.preload(next[1],next[2],next[5]);
+  if(this.playing&&next?.[1]&&!this.g.assets.staged)this.g.assets.preload(next[1],next[2],next[5]);
  }
  frame(now){
   if(!this.playing||document.hidden)return;
@@ -254,19 +259,28 @@ export class Excursion{
    }else v.camera.position.copy(this.vector).applyAxisAngle(new Vector3(0,1,0),u*arc).add(v.controls.target);
    v.dirty=true;
   }
-  if(u===1){
+  if(u===1&&!this.handoff){
    if(this.index+1===scenes.length)this.stop();
-   else this.begin(this.index+1);
+   else{
+    // Finish the outgoing draw before doing DOM work and detaching its
+    // scene. The next frame can start directly on the new flight path.
+    this.handoff=setTimeout(()=>{
+     this.handoff=null;
+     if(this.playing)this.begin(this.index+1)
+    },0);
+   }
   }
  }
  stop(){
   if(!this.playing)return;
   this.playing=false;
+  clearTimeout(this.handoff);this.handoff=null;
   this.g.assets.cancelPreload();
   this.g.assets.takeOver();
   document.body.classList.remove('cruising');
   $('chapter').hidden=true;$('cruise').setAttribute('aria-pressed','false');
-  this.g.view.resize();
+  if(this.g.spot)this.g.syncReading();
+  else this.g.view.resize();
   if(document.activeElement===document.body||document.activeElement===$('land'))$('gl').focus({preventScroll:true});
  }
 }

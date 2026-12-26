@@ -41,6 +41,21 @@ export function preloadWaves(zone){
  }).catch(e=>{packets.delete(name);throw e}));
  return packets.get(name)
 }
+export async function waveBasis(g,zone,{ids,rows,n},step){
+ let basis=g.getAttribute('key0')?.data;
+ if(!basis){
+  basis=new T.InterleavedBuffer(new Int16Array(n*18),18);
+  for(let j=0;j<6;j++)g.setAttribute('key'+j,new T.InterleavedBufferAttribute(basis,3,j*3,true));
+ }
+ if(basis.reach!==zone.name){
+  basis.array.fill(0);
+  for(let i=0;i<ids.length;i++){
+   if(step&&!(i%1024))await step();
+   for(let j=0;j<18;j++)basis.array[ids[i]*18+j]=rows[i*20+2+j];
+  }
+  basis.needsUpdate=true;basis.reach=zone.name;
+ }
+}
 const modes=[.3162432811342,.3966968389139,.4988603285045];
 export class LakeTime{
  constructor(view,reflection,zone,root){
@@ -63,15 +78,9 @@ export class LakeTime{
     if(this.closed){rig.dispose();return}
     this.rig=rig
    }
-   let basis=g.getAttribute('key0')?.data;
-   if(!basis){
-    basis=new T.InterleavedBuffer(new Int16Array(n*18),18);
-    for(let j=0;j<6;j++)g.setAttribute('key'+j,new T.InterleavedBufferAttribute(basis,3,j*3,true));
-   }
-   if(basis.reach!==this.zone.name){
-    basis.array.fill(0);
-    for(let i=0;i<ids.length;i++)basis.array.set(rows.subarray(i*20+2,i*20+20),ids[i]*18);
-    basis.needsUpdate=true;basis.reach=this.zone.name;
+   if(g.getAttribute('key0')?.data.reach!==this.zone.name){
+    await waveBasis(g,this.zone,{ids,rows,n});
+    if(this.closed)return;
    }
    this.bound=true;
    mat.defines.BRIDGE_WAVE=1;

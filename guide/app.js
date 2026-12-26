@@ -255,21 +255,32 @@ class Guide {
       const button = $(`#spotnav [data-spot="${this.spot}"]`);
       (button?.getClientRects().length ? button : $('#btn-north')).focus({preventScroll:true});
     }
-    this.assets.clear();
+    this.assets.clear(this.trip?.playing && id !== 'overview');
     this.spot = id === 'overview' ? null : id;
     this.route = null;
     panel.hidden = !this.spot;
-    this.resetReading = !!this.spot;
-    if (this.spot) this.renderPanel(this.spot);
-    this.fold(matchMedia('(max-width:960px) and (max-height:680px)').matches);
+    // The HUD owns a fixed canvas during a flight. Rebuild the hidden
+    // reading panel only if the user takes control at a stop.
+    if (!this.trip?.playing) this.syncReading();
     if (this.spot) {
-      this.view.focusSpot(this.spot);
+      if (this.trip?.playing && destination?.key) {
+        // enter() already has the recorded camera. Avoid a second terrain
+        // raycast and throwaway tween for the generic spot camera.
+        this.view.clearRoute();
+        this.view.syncTagActive(id);
+      } else this.view.focusSpot(this.spot);
     } else {
       this.view.overview();
       this.view.clearRoute();
     }
     this.syncNav();
     this.assets.sync(destination);if(!this.spot||this.mode!=='three')this.assets.remember();
+  }
+
+  syncReading() {
+    this.resetReading = !!this.spot;
+    if (this.spot) this.renderPanel(this.spot);
+    this.fold(matchMedia('(max-width:960px) and (max-height:680px)').matches);
   }
 
   selectRoute(idx) {
@@ -384,6 +395,8 @@ class ThreeView {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
     // Keep the same program key when returning from a shadowed close-up.
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const gl=this.renderer.getContext();
+    this.samples=gl.getParameter(gl.SAMPLES);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.guide.high?2:1.35));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
@@ -858,8 +871,10 @@ class ThreeView {
       this.region?.update(active,this.guide.high);
       if(!this.dirty&&!this.tween)return;
       this.dirty=false;
-      // 景名题签投影
-      const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+      // No labels are projected during the flight. Reading clientWidth here
+      // would force layout after the caption and compass writes.
+      const projecting = !this.guide.trip.playing;
+      const w = projecting ? this.canvas.clientWidth : 0, h = projecting ? this.canvas.clientHeight : 0;
       this.camera.getWorldDirection(camDir);
       // Place first, then read the actual transformed rectangles in one layout pass.
       const projected=[];

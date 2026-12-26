@@ -169,6 +169,24 @@ function willowTimber(data,code){
  leaves.setDrawRange(skip,page.n-skip);
  return w.pair=[leaves,geo]
 }
+// Around Leifeng a single species can wrap all the way behind the eye.
+// Keep every placement and LOD, but give the main, mirror and shadow
+// cameras smaller independent frustum bounds instead of one lake-sized ball.
+// A wide frustum sees most sectors at once. A single batch per species
+// then saves hundreds of draw calls and retains the exact same geometry.
+const narrow=matchMedia('(orientation: portrait)');
+export function standBatches(indices,geometry,trs,eye,range){
+ const vertices=geometry.index?.count||geometry.attributes.position.count;
+ if(!range||!narrow.matches||indices.length<12||vertices*indices.length<90000)return [indices];
+ const sectors=new Map();
+ for(const j of indices){
+  const x=trs[j*16+12]-eye.x,z=trs[j*16+14]-eye.z;
+  const key=Math.floor(Math.atan2(x,z)*4/Math.PI)+(x*x+z*z>range*range?10:0);
+  if(!sectors.has(key))sectors.set(key,[]);
+  sectors.get(key).push(j);
+ }
+ return sectors.values()
+}
 export async function grove(model,trs,skip,eye,aim,dusk=false,localWood=null,checkpoint){
  const split=[];
  const shoreDetail=dusk?shoreLevels(model,trs,skip,eye):null;
@@ -205,24 +223,26 @@ export async function grove(model,trs,skip,eye,aim,dusk=false,localWood=null,che
    list.push(j)
   }
  }
- for(const [code,indices,separate] of [...batches,...split]){
+ for(const [code,group,separate] of [...batches,...split]){
   await checkpoint();
   const [geom,trunk]=separate?willowTimber(data,code):[unpack(data,code)],fine=code%4===0;
-  if(trunk){
-   const o=new T.Mesh(trunk,bark.get(code));
-   o.name='白堤枝干 '+code/4;o.userData.placements=indices;
-   o.matrix.fromArray(trs,indices[0]*16);o.matrixAutoUpdate=false;
-   o.castShadow=o.receiveShadow=true;wood.add(o);
-   total+=(trunk.index.count-geom.drawRange.start)/3
+  for(const indices of standBatches(group,geom,trs,eye,dusk?250:0)){
+   if(trunk){
+    const o=new T.Mesh(trunk,bark.get(code));
+    o.name='白堤枝干 '+code/4;o.userData.placements=indices;
+    o.matrix.fromArray(trs,indices[0]*16);o.matrixAutoUpdate=false;
+    o.castShadow=o.receiveShadow=true;wood.add(o);
+    total+=(trunk.index.count-geom.drawRange.start)/3
+   }
+   const mat=code>=20&&code<44?(fine?woodNear:woodFar):(fine?near:far);
+   const b=new T.InstancedMesh(geom,mat,indices.length);
+   b.castShadow=b.receiveShadow=fine;b.name='原址树木 '+Math.floor(code/4);
+   indices.forEach((i,n)=>{
+    b.setMatrixAt(n,m.fromArray(trs,i*16));let v=Math.sin(i*45.092)*.12+Math.sin(i*2.173)*.15;
+    b.setColorAt(n,tint.setRGB(.90+v,1.02+v*.62,.98+v*.45))
+   });
+   b.userData.placements=indices;b.computeBoundingSphere();wood.add(b);total+=geom.attributes.position.count/3*indices.length;count+=indices.length
   }
-  const mat=code>=20&&code<44?(fine?woodNear:woodFar):(fine?near:far);
-  const b=new T.InstancedMesh(geom,mat,indices.length);
-  b.castShadow=b.receiveShadow=fine;b.name='原址树木 '+Math.floor(code/4);
-  indices.forEach((i,n)=>{
-   b.setMatrixAt(n,m.fromArray(trs,i*16));let v=Math.sin(i*45.092)*.12+Math.sin(i*2.173)*.15;
-   b.setColorAt(n,tint.setRGB(.90+v,1.02+v*.62,.98+v*.45))
-  });
-  b.userData.placements=indices;b.computeBoundingSphere();wood.add(b);total+=geom.attributes.position.count/3*indices.length;count+=indices.length
  }
  wood.name='近岸植被';wood.userData={count,total};return wood
 }
