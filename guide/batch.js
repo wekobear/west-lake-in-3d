@@ -1,7 +1,7 @@
 // Three.js r160. Call once after setting terrain colors in ThreeView.loadGLB.
 // Static guide only. Existing mesh objects are retained for exact CPU hit tests,
 // labels, and scene queries. Only the render pass uses instanced geometry.
-import {Box3, BufferAttribute, BufferGeometry, Sphere, InstancedMesh, Matrix4, Vector3} from 'three';
+import {InterleavedBuffer,InterleavedBufferAttribute,Box3, BufferAttribute, BufferGeometry, Sphere, InstancedMesh, Matrix4, Vector3} from 'three';
 
 export function batchGuide(root, size=64) {
   if (root.userData.batched) return root.userData.batched;
@@ -49,9 +49,27 @@ export function batchGuide(root, size=64) {
 
 // The two long causeway chains span 150 and 830 m. Split only their indices by
 // local easting so the camera and its mirror can cull links behind the eye.
-// Vertices and placement identifiers stay shared with the full catalog mesh.
+// Geometry in already resident pages shares the catalog's vertex buffers.
+// Worker pages arrive with local vertices and retain the same placements.
 const strips=new WeakMap();
+export async function unpackStrips(parts,checkpoint){
+ const chunks=[];
+ for(const {pos,normal,tex,local,min,max} of parts){
+  await checkpoint();
+  const g=new BufferGeometry();
+  g.setAttribute('position',new BufferAttribute(new Float32Array(pos.buffer),3));
+  const packed=new InterleavedBuffer(new Int8Array(normal.buffer),4);
+  g.setAttribute('normal',new InterleavedBufferAttribute(packed,3,0,true));
+  if(tex)g.setAttribute('uv',new BufferAttribute(new Float32Array(tex.buffer),2));
+  g.setIndex(new BufferAttribute(local,1));
+  g.boundingBox=new Box3(new Vector3(...min),new Vector3(...max));
+  g.boundingSphere=g.boundingBox.getBoundingSphere(new Sphere());
+  g.userData.strip=true;chunks.push(g)
+ }
+ return chunks
+}
 export async function chainStrips(geometry,checkpoint){
+ if(geometry.userData.strip)return [geometry];
  if(strips.has(geometry))return strips.get(geometry);
  const xyz=geometry.attributes.position,src=geometry.index.array;
  const groups=new Map(),p=new Vector3();

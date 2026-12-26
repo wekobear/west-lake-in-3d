@@ -337,7 +337,10 @@ export class LakeReflection{
   this.pos??=new T.Vector3();this.rotation??=new T.Quaternion();
   this.pos.copy(camera.position);this.rotation.copy(camera.quaternion);
  }
- dispose(){this.surface.material=this.original;this.rt.dispose();this.mat.dispose()}
+ dispose(release=resource=>resource.dispose()){
+  this.surface.material=this.original;
+  release(this.rt);release(this.mat)
+ }
 }
 
 export function reflectScene(pass){

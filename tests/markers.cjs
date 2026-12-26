@@ -8,7 +8,7 @@ async function check(browser,width,height,reducedMotion){
  p.on('pageerror',e=>errors.push(e.message))
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
  try{
-  await p.goto(url)
+  await p.goto(url+'?classic=1')
   await p.waitForFunction(()=>window.__guide?.view?.basin?.ready)
   let ids
   for(let i=0;!ids||i<ids.length;i++){
@@ -34,6 +34,8 @@ async function check(browser,width,height,reducedMotion){
    const {id,x,y}=tags[i]
    if(width===1440&&id==='duan')assert.deepEqual([x,y],[505,380])
    await p.mouse.click(x,y)
+   // Check the actual click handler before the protocol-side URL cache.
+   assert.deepEqual(await p.evaluate(()=>[location.hash,__guide.spot]),['#'+id,id])
    assert.equal(new URL(p.url()).hash,'#'+id)
   }
   console.log(width,height,reducedMotion,ids.join(','))

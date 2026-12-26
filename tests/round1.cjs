@@ -23,7 +23,7 @@ async function open(b,width,height,live=false){
  p.on('response',r=>{if(r.status()>=400)report.errors.push([r.url(),r.status()])})
  p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(url))report.errors.push(r.url())})
  p.on('popup',r=>report.errors.push('popup '+r.url()))
- await p.goto(url)
+ await p.goto(url+'?classic=1')
  await p.waitForFunction(()=>window.__guide?.view?.basin?.ready&&__guide.view.region?.ready&&
    getComputedStyle(document.querySelector('#boot')).visibility==='hidden')
  return p
@@ -144,17 +144,18 @@ async function interrupt(p,ms,method){
  const before=await p.evaluate(async ms=>{
   await new Promise(r=>setTimeout(r,Math.max(0,leiStart+ms-performance.now())))
   const {view:v,assets:a}=__guide
-  return {ticket:a.ticket,y:v.camera.position.y,pending:a.pendingView,at:performance.now()-leiStart}
+  window.inFlight=[a.approach,a.staged].filter(Boolean).map(job=>job.controller.signal)
+  return {ticket:a.ticket,y:v.camera.position.y,pending:a.pendingView,at:performance.now()-leiStart,jobs:inFlight.length}
  },ms)
  assert.ok(before.y>1500&&before.pending)
- if(method==='Escape')await p.keyboard.press('Escape')
+ if(method==='Escape'){assert.equal(before.jobs,2);await p.keyboard.press('Escape')}
  if(method==='touch')await p.touchscreen.tap(108,381)
  if(method==='drag')await drag(p,120,294,168,307)
  if(method==='button')await p.click('#land')
  const verify=async()=>p.evaluate(ticket=>{
   const g=__guide,v=g.view,a=g.assets
   return !g.trip.playing&&!g.spot&&!location.hash&&!v.tween&&v.controls.enabled&&a.ticket>ticket&&
-    !a.staged&&!a.active&&!a.ready&&!a.pendingView&&!a.key&&!v.daylight.layer&&v.daylight.id==='noon'&&
+    !a.approach&&!a.staged&&inFlight.every(s=>s.aborted)&&!a.active&&!a.ready&&!a.pendingView&&!a.key&&!v.daylight.layer&&v.daylight.id==='noon'&&
     v.region.woods.visible&&v.region.woods.count===Math.round(v.region.trees*.62)&&v.region.city.visible&&v.camera.position.y>1500
  },before.ticket)
  assert.ok(await verify(),'immediate takeover')
@@ -163,7 +164,7 @@ async function interrupt(p,ms,method){
  const record={ms,method,at:Math.round(before.at),altitude:Math.round(before.y)}
  if(method==='Escape'){
   record.at=await p.evaluate(()=>Math.round(escapeTime-leiStart))
-  assert.ok(Math.abs(record.at-ms)<150,'Missed high-altitude Esc window')
+  assert.ok(Math.abs(record.at-ms)<150,'Missed high-altitude Esc window '+JSON.stringify(record))
   const file='esc-'+ms
   const frame=await shot(p,file)
   Object.assign(record,await contrast(p,frame,[45,150,314,703]))
@@ -174,6 +175,20 @@ async function interrupt(p,ms,method){
  }
  report.takeovers.push(record)
  console.log('takeover',record)
+}
+async function localTakeover(p){
+ // During a chapter the hidden reading panel is built only on takeover.
+ await p.click('#cruise')
+ await p.waitForFunction(()=>__guide.trip.index===1&&__guide.trip.arrived&&__guide.assets.ready)
+ await p.keyboard.press('Escape')
+ const result=await p.evaluate(()=>{
+  const {assets:a,trip,spot}=__guide
+  return [spot,a.key,a.ready,!!a.active,!!(a.approach||a.staged||trip.playing),
+   document.querySelector('#p-name').textContent,document.querySelector('#p-routes').children.length,
+   document.querySelector('#lens').value,location.hash]
+ })
+ assert.deepEqual(result,['lei','home',true,true,false,'雷峰夕照',2,'home','#lei'])
+ report.localTakeover=result
 }
 async function distanceGate(p){
  // End the tween without firing any cancellation event. Even a valid ticket
@@ -213,6 +228,7 @@ async function distanceGate(p){
    await interrupt(p,ms,method);save()
   }
   await distanceGate(p)
+  await localTakeover(p)
   report.frames=await p.evaluate(()=>window.overviewFrames)
   assert.ok(report.frames.high>0&&report.frames.incorrect===0)
   assert.deepEqual(report.errors,[])

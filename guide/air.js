@@ -72,9 +72,13 @@ function dawnGround(s,plaster,lawn){
 // Apply the master's sightline attenuation on opaque and cut-out north-bank
 // surfaces. Both eye and mirrored passes use their own path lengths, in metres.
 // No screen texture, depth pass or additional drawing is involved.
-const layers=new WeakMap();
+const layers=new WeakMap(),overviewLayers=new WeakMap();
 export function dawnAir(root,enabled,overview=false){
  if(!root)return;
+ // The static GLB retains the same material bindings across every chapter.
+ // Toggle its uniforms without walking thousands of hidden instances.
+ const bound=overviewLayers.get(root);
+ if(bound){for(const uniform of bound)uniform.value=enabled;return}
  const visited=new Set();
  root.traverse(item=>{
   if(!item.isMesh)return;
@@ -157,6 +161,7 @@ export function dawnAir(root,enabled,overview=false){
    m.needsUpdate=true;
   }
  });
+ if(overview)overviewLayers.set(root,Array.from(visited,m=>layers.get(m)));
 }
 
 // Dusk transmittance, rasterized at 0.5 m from the south bank DSM, tree

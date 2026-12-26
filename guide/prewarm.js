@@ -2,26 +2,16 @@
 // render target across an await. The GL context and shader cache are shared.
 import * as T from 'three';
 import {LakeReflection} from './water.js';
-import {waveRegion,preloadWaves} from './ripples.js';
+import {waveRegion,preloadWaves,waveBasis} from './ripples.js';
 import {stoneTextures} from './stone.js';
 import {loadDusk} from './air.js';
 import {skylight} from './sky.js';
+import {upload} from './stream.js';
 
-export function workBudget(signal){
- let until=performance.now()+6,frame;
- return async function checkpoint(force=false){
-  signal?.throwIfAborted();
-  if(!force&&performance.now()<until)return;
-  // All fetch/decode and vegetation jobs share one deadline.
-  frame??=new Promise(requestAnimationFrame).then(()=>{frame=null;until=performance.now()+6});
-  await frame;
-  signal?.throwIfAborted();
- };
-}
-
+const linkedPrograms=new WeakSet();
 // Match the exterior programs for both passes (fog, light counts, shadow,
 // tone mapping, colour space and mirror clipping all affect the program key).
-export async function prewarm(view,node,spot,key,step){
+export async function prewarm(view,node,spot,key,step,worker){
  const renderer=view.renderer,cam=view.camera.clone();
  const stage=new T.Scene();
  stage.fog=new T.FogExp2(0xbccdd0,.00072);
@@ -31,7 +21,8 @@ export async function prewarm(view,node,spot,key,step){
  if(spot==='ping'||spot==='lei')stage.add(new T.HemisphereLight());
  if(spot==='san'||key==='258')stage.add(new T.DirectionalLight());
  const base=stage.children.length;
- const programs=new Set(),gl=renderer.getContext();
+ const extra=stage.children[3];
+ const gl=renderer.getContext();
  async function compile(batch,reflected){
   const pending=run(batch,reflected,true);
   // KHR_parallel_shader_compile only links the program. Resolve locations
@@ -39,22 +30,21 @@ export async function prewarm(view,node,spot,key,step){
   const linked=batch.map(o=>renderer.properties.get(o.material).currentProgram);
   await pending;
   for(const program of linked){
-   if(!program||programs.has(program))continue;
-   programs.add(program);
-   await step(true);
+   if(!program||linkedPrograms.has(program))continue;
+   await step();
    while(!program.isReady())await step(true);
    // Chrome's three synchronous diagnostic-log queries can stall behind
    // a whole reflected frame. Keep full Three diagnostics for failed links.
    const check=renderer.debug.checkShaderErrors;
    try{
     if(gl.getProgramParameter(program.program,gl.LINK_STATUS))renderer.debug.checkShaderErrors=false;
-    program.getUniforms();
+    program.getUniforms();linkedPrograms.add(program);
    }finally{renderer.debug.checkShaderErrors=check}
   }
  }
  // Keep multisampling and attachment format fixed for each target. ANGLE
  // otherwise has to build new Metal pipelines on the first visible draw.
- const display=new T.WebGLRenderTarget(2,2,{samples:gl.getParameter(gl.SAMPLES)});
+ const display=new T.WebGLRenderTarget(2,2,{samples:view.samples});
  display.isXRRenderTarget=true;
  display.texture.colorSpace=renderer.outputColorSpace;
  display.texture.internalFormat='RGBA8';
@@ -62,23 +52,28 @@ export async function prewarm(view,node,spot,key,step){
  const shadowKeys=new Set();
  sun.shadow.mapSize.set(4,4);
  const plane=[new T.Plane(new T.Vector3(0,1,0),.012)];
+ const water=node.children.find(o=>o.userData.original===2);
  const mirrorMesh=new T.Mesh(new T.PlaneGeometry(),null);
  const mirror=new LakeReflection(view,mirrorMesh);
  let complete=false;
  const sky=skylight(spot,view);
  const waves=waveRegion(key);
  const waveData=waves?preloadWaves(waves).catch(()=>null):null;
- const warm=[],textures=new Set(),variants=new Set();
+ const warm=[],overview=[],textures=new Set(),variants=new Set();
  // Every new geometry needs an upload. For the existing lake only the
  // shader variants change; one representative per format is sufficient.
  function gather(o,existing=false){
   if(!o.isMesh||!o.material||o.userData.original===2)return;
   const m=o.material;
   if(existing){
-   if(o.isInstancedMesh||Array.isArray(m))return;
-   const k=[m.type,m.customProgramCacheKey(),m.side,m.vertexColors,m.transparent,!!m.map,!!m.bumpMap,!!o.geometry.attributes.uv].join('/');
+   if(Array.isArray(m))return;
+   const k=[m.type,m.customProgramCacheKey(),m.side,m.vertexColors,m.transparent,!!m.map,!!m.bumpMap,!!o.geometry.attributes.uv,!!o.isInstancedMesh,!!o.instanceColor].join('/');
    if(variants.has(k))return;
    variants.add(k);
+   // The descent also exposes low-altitude overview instances while the
+   // close-up is still detached. Their lamp and fog counts differ.
+   if(spot==='lei')overview.push(o);
+   if(o.isInstancedMesh)return;
    o=new T.Mesh(o.geometry,m);
   }
   if(m.map)textures.add(m.map);
@@ -104,6 +99,17 @@ export async function prewarm(view,node,spot,key,step){
     if(!shadowKeys.has(k)){shadowKeys.add(k);shadow.needsUpdate=true}
    }
    renderer.clippingPlanes=reflected?plane:[];
+   if(shadow.needsUpdate){
+    // r160 computes depth variants before setupLights, using the previous
+    // frame's light counts. On arrival that frame is the unshadowed basin.
+    sun.castShadow=false;
+    if(extra)extra.visible=false;
+    try{renderer.render(stage,cam)}finally{
+     sun.castShadow=true;
+     if(extra)extra.visible=true;
+     shadow.needsUpdate=true;
+    }
+   }
    if(compile)renderer.render(stage,cam); // initialise this pass's clipping state
    for(const o of batch){
     const g=o.geometry;
@@ -124,12 +130,22 @@ export async function prewarm(view,node,spot,key,step){
  }
  try{
   if(spot==='lei')textures.add(loadDusk());
+  if(view.guide.assets.stepSky?.value)textures.add(view.guide.assets.stepSky.value);
   for(const t of stoneTextures())textures.add(t);
   await step(true);
-  for(const tex of textures){
-   if(!tex?.image?.decode)continue;
-   await tex.image.decode().catch(()=>{});
-   await step(true);renderer.initTexture(tex);
+  for(const tex of textures)if(tex)await upload(renderer,tex,worker,step);
+  if(overview.length){
+   const fog=stage.fog;
+   stage.fog=new T.Fog(0xbccdd0,100,1000);
+   sun.castShadow=false;
+   if(extra)extra.visible=false;
+   for(const o of overview)for(const reflected of [false,true]){
+    await step();
+    await compile([o],reflected);
+   }
+   if(extra)extra.visible=true;
+   sun.castShadow=true;
+   stage.fog=fog;
   }
   // One tiny draw per mesh primes binding states and vertex/index buffers.
   // Bound the batch by byte count as well as the number of draw calls.
@@ -148,24 +164,67 @@ export async function prewarm(view,node,spot,key,step){
    for(const reflected of [false,true]){
     await step();
     await compile(batch,reflected);
-    await step(bytes>4000000&&!reflected);
+    await step();
     run(batch,reflected,false);
    }
   }
+  if(spot==='lei'){
+   // ShadowMap reuses one MeshDepthMaterial. Switch instancing explicitly
+   // so both untextured variants get linked even after a textured caster.
+   const plain=warm.filter(o=>o.castShadow&&!o.material.map);
+   const trial=[plain.find(o=>o.isInstancedMesh),plain.find(o=>!o.isInstancedMesh)];
+   if(trial.every(Boolean)){
+    await step();
+    shadowKeys.clear();
+    run(trial,true,false);
+   }
+  }
   await step(true);
+  // Allocate the sampler and issue actual water draws on the tiny display
+  // target. Linking alone leaves ANGLE's render pipeline cold on first use.
+  const previous=renderer.getRenderTarget();
+  try{renderer.setRenderTarget(mirror.rt)}finally{renderer.setRenderTarget(previous)}
   await compile([mirrorMesh],false);
-  if(waves){
+  await step();
+  run([mirrorMesh],false,false);
+  if(waves&&water){
    const wave=await waveData;
    await step(true);
-   if(wave?.tex)renderer.initTexture(wave.tex);
-   mirror.mat.defines.BRIDGE_WAVE=1;mirror.mat.needsUpdate=true;
-   await compile([mirrorMesh],false);
-   delete mirror.mat.defines.BRIDGE_WAVE;mirror.mat.needsUpdate=true;
+   if(wave?.tex)await upload(renderer,wave.tex,worker,step);
+   if(wave&&renderer.capabilities.maxAttributes>=9){
+    // Adjacent shots share the source page, but never their wave basis.
+    await step();
+    mirrorMesh.geometry.dispose();
+    const g=node.userData.waveMesh=mirrorMesh.geometry=water.geometry=water.geometry.clone();
+    await waveBasis(g,waves,wave,step);
+    mirror.mat.defines.BRIDGE_WAVE=1;mirror.mat.needsUpdate=true;
+    Object.assign(mirror.mat.uniforms,{c0:{value:new T.Vector3()},c1:{value:new T.Vector3()},phase:{value:0}});
+    await step();
+    await compile([mirrorMesh],false);
+    await step();
+    run([mirrorMesh],false,false);
+    delete mirror.mat.defines.BRIDGE_WAVE;mirror.mat.needsUpdate=true;
+   }
+  }
+  // mirrorReady means the GPU has passed the last offscreen draw. Poll
+  // without a blocking readback; an abort still releases the fence.
+  if(renderer.capabilities.isWebGL2){
+   const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   if(!fence)throw Error('离屏绘制不可用');
+   try{
+    let status;
+    do{
+     await step(true);
+     status=gl.clientWaitSync(fence,0,0);
+    }while(status===gl.TIMEOUT_EXPIRED);
+    if(status===gl.WAIT_FAILED)throw Error('离屏绘制未完成');
+   }finally{gl.deleteSync(fence)}
   }
   complete=true;
   return mirror
  }finally{
   if(!complete)mirror.dispose();
-  mirrorMesh.geometry.dispose();sun.shadow.dispose();display.dispose();reflection.dispose();
+  if(!node.userData.waveMesh)mirrorMesh.geometry.dispose();
+  sun.shadow.dispose();display.dispose();reflection.dispose();
  }
 }
