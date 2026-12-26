@@ -1,7 +1,7 @@
 // Additional interaction and failure checks, separate from the clean network runs.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const url='http://127.0.0.1:5207/',dir='scratch/r63-compare/tour'
+const {url,dir}=require('./preview.cjs')
 fs.mkdirSync(dir,{recursive:true})
 async function main(){
  const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=metal']})

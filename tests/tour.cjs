@@ -1,7 +1,7 @@
 // Standalone Playwright runner. Use desktop Chrome for H.264 and a WebGL2 GPU.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const url='http://127.0.0.1:5207/',dir='scratch/r63-compare/tour'
+const {url,dir}=require('./preview.cjs')
 fs.mkdirSync(dir,{recursive:true})
 const sizes=[[390,568],[390,844],[1440,900],[1920,1080]]
 async function visit(browser,width,height){

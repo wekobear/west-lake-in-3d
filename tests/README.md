@@ -9,10 +9,11 @@ export NODE_PATH="$PWD/scratch/browser/node_modules"
 
 ## 本地候选
 
-用一个终端运行 `python3 -B guide/local.py`。脚本均访问本机 5207，在另一个终端依次执行以下检查。完成后回到服务终端按 Ctrl+C。所有测量、截图及页面状态放在 `scratch/r63-compare/`，同名结果会更新。
+服务和测试共用 `XH_PORT`，默认值为 5207。若已有预览在运行，在两个终端分别设置相同的空闲端口，例如 `export XH_PORT=56055`。在第一个终端运行 `python3 -B guide/local.py`，在另一个终端依次执行以下检查。测试结束后仅停止本次启动的服务。所有测量、截图及页面状态放在 `scratch/r63-compare/`，同名结果会更新。
 
 ```sh
 python3 -B tests/assets.py
+node tests/panel.cjs
 node tests/tour.cjs
 node tests/links.cjs
 node tests/models.cjs
@@ -22,6 +23,7 @@ node tests/load.cjs R63
 ```
 
 - `assets.py` 检查归档映射、本地优先、自定义路径、穿越与符号链接、GET/HEAD、Range、缓存和史料摘要。逐一校验 109 个 GLB 的文件头及声明长度，不全量解码。
+- `panel.cjs` 在四视口的三维及静态模式验证关面板后焦点归位及后续 Tab 顺序，另测短屏切景首次展开回顶。两种手机尺寸下逐条选中十条游线，检查直径 44 CSS 像素内的整数坐标和 64 个圆周点，再用触摸事件验证圆心和三处已知问题点能退出路线。
 - `models.cjs` 关闭浏览器 HTTP 缓存，逐包用导览自身的加载器解析全部 GLB，检查 531 个网格的归属、索引面数、包围球、材质和矩阵总长度。此项会从映像读取约 1.07 GB，不导出二进制文件。
 - `tour.cjs` 以减弱动态效果在 390×568、390×844、1440×900、1920×1080 运行全湖、五景十线、精模、时辰、图鉴、键盘焦点、影片分章及静态图。断言页面无脚本或控制台错误、HTTP 错误、外站请求、横向溢出及小于 44 像素的可见操作控件。可追加视口高度单独执行，如 `node tests/tour.cjs 568`。时间取就绪后再等两次动画帧回调，含正常操作的上下文。
 - `links.cjs` 启用常规动效，为每个直达链接新建页面。在 390×844、DPR 2 和 1440×900、DPR 1 检查 `#catalog`、`#duan/B5`、`#duan/390`、`#ping/G4`。
@@ -34,7 +36,7 @@ node tests/load.cjs R63
 
 ```sh
 export WESTLAKE_ARCHIVE_GUIDE='/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide'
-XH_PORT=5207 python3 -B "$WESTLAKE_ARCHIVE_GUIDE/local.py"
+XH_PORT="${XH_PORT:-5207}" python3 -B "$WESTLAKE_ARCHIVE_GUIDE/local.py"
 ```
 
 在另一个终端运行 `node tests/capture.cjs R62` 和 `node tests/load.cjs R62`。关闭原服务，按上面的候选步骤采集 R63。两版均使用 1440×900、390×844、DPR 1 和减弱动态效果。运行 `python3 -B tests/compare.py` 逐项比对视角、画布尺寸、摆放数和页面宽度，再打开 `scratch/r63-compare/index.html` 目视核对 22 对画面。点击单幅图可看原尺寸。

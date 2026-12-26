@@ -3,7 +3,8 @@
 .flat-route.walk { stroke: var(--seal); }
 .flat-route.boat { stroke: #97601d; }
 .flat-route-edge { fill: none; stroke: #3f3628; opacity: .85; stroke-linecap: round; stroke-linejoin: round; }
-/* 起终点文字标注（SVG，尺寸随视野换算） */
+/* 堤名、端点、指北和比例尺不截获触点，景名仍可随景点按钮点击。 */
+#flat-svg > text, .flat-ends, .flat-end, #flat > div { pointer-events: none; }
 .flat-end { font-family: var(--serif); fill: var(--ink); paint-order: stroke; stroke: #f7f3e5; stroke-linejoin: round; }
 .flat-spot { cursor: pointer; }
 .flat-spot circle.hit { fill: transparent; stroke: none; }

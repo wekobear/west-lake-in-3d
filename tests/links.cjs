@@ -1,7 +1,7 @@
 // Real navigation, without an already-loaded overview or another hash in memory.
 const {chromium}=require('playwright')
 const fs=require('node:fs'),assert=require('node:assert/strict')
-const url='http://127.0.0.1:5207/',dir='scratch/r63-compare/tour'
+const {url,dir}=require('./preview.cjs')
 fs.mkdirSync(dir,{recursive:true})
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=metal']})

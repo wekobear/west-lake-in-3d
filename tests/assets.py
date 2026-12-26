@@ -1,4 +1,4 @@
-"""Run with the local server on 5207. No writes to the archival guide."""
+"""Run with the local server on XH_PORT (default 5207). No writes to the archival guide."""
 from hashlib import sha256
 from http.client import HTTPConnection
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 import struct
 from urllib.parse import quote
 
-host = HTTPConnection("127.0.0.1", 5207, timeout=15)
+host = HTTPConnection("127.0.0.1", int(os.getenv("XH_PORT", "5207")), timeout=15)
 def check(target, status=200, method="GET", **headers):
     host.request(method, target, headers=headers)
     response = host.getresponse()

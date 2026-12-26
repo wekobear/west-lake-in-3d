@@ -1,10 +1,10 @@
 const { chromium } = require('playwright')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
-const url='http://127.0.0.1:5207/'
+const {url,folder:root}=require('./preview.cjs')
 const cases=['','duan/B5','duan/390','ping/G4','su/1100','san/760','lei/1330','duan/258','duan/455','san/948','catalog']
 const [tag='R63',...args]=process.argv.slice(2)
-const folder='scratch/r63-compare/'+tag
+const folder=root+'/'+tag
 fs.mkdirSync(folder,{recursive:true})
 async function capture(browser,width,height){
  const mobile=width<600

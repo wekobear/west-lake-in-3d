@@ -1,9 +1,9 @@
 const {chromium}=require('playwright')
 const fs=require('node:fs')
 const tag=process.argv[2]||'R63'
-const dir='scratch/r63-compare/'+tag
+const {url,folder}=require('./preview.cjs')
+const dir=folder+'/'+tag
 fs.mkdirSync(dir,{recursive:true})
-const url='http://127.0.0.1:5207/'
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=metal']})
  const rows=[]

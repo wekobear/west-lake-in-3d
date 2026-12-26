@@ -112,6 +112,11 @@ class Guide {
 
   fold(flag) {
     $('#panel').classList.toggle('folded',flag);
+    // The short-screen body has no scroll box until it is first expanded.
+    if (!flag && this.resetReading) {
+      $('#panel-body').scrollTop = 0;
+      this.resetReading = false;
+    }
     $('#fold').textContent=flag?'读景':'收起';
     $('#fold').setAttribute('aria-label',flag?'展开景点介绍':'收起景点介绍');
     $('#fold').setAttribute('aria-expanded',String(!flag));
@@ -143,7 +148,7 @@ class Guide {
       if (btn) this.go(btn.dataset.spot);
     });
     $('#panel-close').addEventListener('click', () => {
-      this.go('overview');
+      this.go('overview', true);
     });
     $('#btn-flat').addEventListener('click', () => this.toggleMode());
     const still=$('#still');
@@ -231,22 +236,27 @@ class Guide {
     this.assets.sync();
   }
 
-  go(id) {
-    this.assets.clear();
+  go(id, fromPanel = false) {
     if (!this.view) return;
+    const panel = $('#panel');
+    // Move focus before folding or hiding the focused subtree. A pointer
+    // activation of the close button need not focus it in every browser.
+    if (id === 'overview' && this.spot && (fromPanel || panel.contains(document.activeElement))) {
+      const button = $(`#spotnav [data-spot="${this.spot}"]`);
+      (button?.getClientRects().length ? button : $('#btn-north')).focus({preventScroll:true});
+    }
+    this.assets.clear();
     this.spot = id === 'overview' ? null : id;
     this.route = null;
+    panel.hidden = !this.spot;
+    this.resetReading = !!this.spot;
+    if (this.spot) this.renderPanel(this.spot);
     this.fold(matchMedia('(max-width:960px) and (max-height:680px)').matches);
     if (this.spot) {
-      $('#panel').hidden=false;this.view.resize?.();
       this.view.focusSpot(this.spot);
-      $('#panel-body').scrollTop=0;
-      this.renderPanel(this.spot);
-      $('#panel').hidden = false;
     } else {
-      $('#panel').hidden=true;this.view.resize?.();this.view.overview();
+      this.view.overview();
       this.view.clearRoute();
-      $('#panel').hidden = true;
     }
     this.syncNav();
     this.assets.sync();if(!this.spot||this.mode!=='three')this.assets.remember();
@@ -983,7 +993,9 @@ class FlatView {
         return g;
       });
     });
-    // 起终点文字标注（选中路线时由 showRoute 填入）
+    // 端点按需创建，但整个标注层始终在可交互景点的下方。
+    this.endLayer = mk('g', { class: 'flat-ends' });
+    this.svg.appendChild(this.endLayer);
     this.endEls = { start: null, end: null };
     this._mk = mk;
 
@@ -1103,7 +1115,8 @@ class FlatView {
     const px = this.svg.getScreenCTM()?.a;
     if (!px) return;
     const area = this.svg.getBoundingClientRect();
-    const boxes = [$('#viewnav'), this.north, this.svg.querySelector('.flat-spot.active text')]
+    const boxes = [$('#viewnav'), this.north, this.svg.querySelector('.flat-spot.active text'),
+      this.svg.querySelector('.flat-spot.active .hit')]
       .filter(Boolean).map(node => node.getBoundingClientRect());
     for (const t of Object.values(this.endEls)) {
       if (!t || t.style.display === 'none') continue;
@@ -1171,7 +1184,7 @@ class FlatView {
       if(!t){
         t=this._mk('text',{class:'flat-end','data-role':role,'text-anchor':'middle'});
         t.textContent='';
-        this.svg.appendChild(t);
+        this.endLayer.appendChild(t);
         this.zoomParts.push({el:t,kind:'endLabel'});
         this.endEls[role]=t;
       }
