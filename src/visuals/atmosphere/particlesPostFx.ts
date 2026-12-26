@@ -157,6 +157,15 @@ const scrollFragment = /* glsl */`
       float avg=delta<.001?1.-.5*delta:(1.-exp(-delta))/delta;
       float mass=avg*exp(-min(y0,y1)/scaleHeight);
       float tau=path*mistDensity*mass*smoothstep(8.,92.,path);
+      // Broken snow on upward-facing terrain and roofs above the lake.
+      if (weather>2.5) {
+        vec3 normal=cross(dFdx(ray),dFdy(ray));
+        float slope=abs(normal.y)/max(.000001,length(normal));
+        vec3 p=cameraPosition+ray;
+        float snow=smoothstep(.38,.9,slope)*smoothstep(.38,2.2,p.y);
+        snow*=.38+.47*noise2D(.14*p.xz);
+        base=mix(base,vec3(.75,.85,.93)*(.18+.82*daylight()),snow);
+      }
       float opacity=1.-exp(-tau*fogStrength);
       vec3 mist=mix(mistColor*vec3(.64,.87,.90),mistColor*1.16,smoothstep(.06,1.9,tau));
       mist+=sunlightColor()*(.13+.41*dusk())*pow(mu,7.)*daylight();
@@ -197,6 +206,13 @@ const scrollFragment = /* glsl */`
     }
     vec3 c=mix(sample0.rgb,soft/12.,smoothstep(0.,1.7,defocus))+halo*bloom/12.;
     c=aerialPerspective(c,uv);
+    // Mineral blue in shaded ridges, ochre only in the sunlit passages.
+    float value=dot(c,vec3(.2126,.7152,.0722));
+    float cool=1.-smoothstep(.025,.49,value);
+    float ember=1.-step(.5,abs(weather-2.));
+    c*=mix(vec3(1.),vec3(.62,.88,1.15),cool*daylight()*(.73+.27*ember));
+    c*=mix(vec3(1.),vec3(1.12,.84,.63),smoothstep(.25,.88,value)*dusk()*ember);
+    c=pow(max(c,vec3(0.)),vec3(1.+.105*daylight()));
     vec2 px=gl_FragCoord.xy;
     float fibre=(noise2D(px*vec2(.081,.65))-.5)*.55+(hash21(px)-.5);
     c*=1.+paper*fibre;

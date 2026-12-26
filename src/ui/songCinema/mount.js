@@ -44,6 +44,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   const { signal } = life
   /** @param {string} selector */
   const find = selector => /** @type {HTMLElement} */ (root.querySelector(selector))
+  const chapters = callbacks.chapters ?? scenes
   const strip = find('.strip')
   const cards = Array.from(root.querySelectorAll('button.card'), el => /** @type {HTMLButtonElement} */ (el))
   const caption = find('.caption')
@@ -72,7 +73,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
     notice.textContent = message
     noticeTimer = window.setTimeout(() => { notice.textContent = '' }, 3400)
   }
-  const setWeather = bindSky(find, callbacks, signal)
+  const { setWeather, setSky } = bindSky(find, callbacks, signal)
 
   function refreshCaption() {
     caption.hidden = !!opened || !showCaption
@@ -129,11 +130,12 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   /** @param {number} next */
   function visit(next) {
     index = next
-    const scene = scenes[index]
+    const scene = chapters[index]
     markCurrent()
     find('#name').textContent = scene.name
     find('#number').textContent = ordinal(index) + ' / 10'
     find('#verse').textContent = scene.verse.join('　')
+    find('#essence').textContent = playing ? scene.essence ?? '' : ''
     find('#narrator').textContent = scene.name + '，' + scene.verse.join('，')
     root.querySelectorAll('.dots i').forEach((dot, i) => dot.classList.toggle('here', i === index))
     clearTimeout(captionTimer)
@@ -176,6 +178,14 @@ export function mountSongCinemaUI(container, callbacks = {}) {
     visit(next)
   }
 
+  if (callbacks.onRead) {
+    find('#read').hidden = false
+    find('#read').onclick = () => {
+      setTour(false)
+      closePanel(true)
+      callbacks.onRead?.()
+    }
+  }
   function closePanel(returnFocus = !!opened?.body.contains(root.activeElement)) {
     if (!opened) return
     const { trigger, body } = opened
@@ -251,6 +261,21 @@ export function mountSongCinemaUI(container, callbacks = {}) {
       callbacks.onViewChange?.(key)
     }
   }
+  function home() {
+    setTour(false)
+    cancelFlight()
+    dismissCaption()
+    index = -1
+    view = 'aerial'
+    renderView()
+    markCurrent()
+    closePanel(true)
+    callbacks.onHome?.()
+  }
+  if (callbacks.onHome) {
+    find('#home').hidden = false
+    find('#home').onclick = home
+  }
   tour.onclick = () => setTour(!playing)
   renderView()
   renderTour()
@@ -282,7 +307,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
 
   async function exportPostcard() {
     if (signal.aborted) throw new Error('导览已卸载')
-    const options = { scene: scenes[index], coordinates: callbacks.getCoordinates?.() }
+    const options = { scene: chapters[index], coordinates: callbacks.getCoordinates?.() }
     const frame = callbacks.captureFrame ? callbacks.captureFrame() : container.querySelector('canvas')
     if (!frame) throw new Error('未找到画布')
     return composeSongPostcard('then' in frame ? await frame : frame, options)
@@ -328,7 +353,7 @@ export function mountSongCinemaUI(container, callbacks = {}) {
     if (positionParent && container.style.position === 'relative') container.style.position = originalPosition
     mounts.delete(container)
   }
-  const ui = { element, destroy, setTour, selectScene, setWeather, exportPostcard }
+  const ui = { element, destroy, home, setTour, selectScene, setWeather, setSky, exportPostcard }
   mounts.set(container, ui)
   return ui
 }

@@ -540,7 +540,7 @@ export class InteractiveLake{
    return null
   });
  }
- async assemble({spot,key,a,b,plan,keep,item,current,signal}){
+ async assemble({spot,key,a,b,plan,keep,item,current,signal,nearOnly=false}){
    const d=this.model,v=this.g.view;
    // Start the largest outstanding pages first so a long mesh does
    // not serialize the tail of the load. Reuse any already resident pages.
@@ -550,7 +550,7 @@ export class InteractiveLake{
    const localWood=!item&&(key==='B5'||key==='390')?{key,material:this.material.bind(this)}:null;
    const checkpoint=workBudget(signal);
    const trees=item?new T.Group():grove(d,this.transforms,skip,a,b,spot==='lei',localWood,checkpoint);
-   const hills=item?new T.Group():forest(d,this.transforms,skip,a,b,spot==='lei',checkpoint);
+   const hills=item||nearOnly?new T.Group():forest(d,this.transforms,skip,a,b,spot==='lei',checkpoint);
    node.name=d.revision+' · 三维实景层';
    let done=0;
    const step=async()=>{while(wait.length&&current()){

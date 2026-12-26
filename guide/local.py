@@ -1,5 +1,8 @@
 """Read-only local tour. Local files take precedence over six archival assets."""
 import errno
+import json
+import urllib.error
+import urllib.request
 import http.server
 import os
 from pathlib import Path
@@ -71,7 +74,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def weather(self):
+        # Fixed upstream. Distinguish a successful request to the local
+        # transport from the provider's status, including rate limiting.
+        url = ('https://api.open-meteo.com/v1/forecast?latitude=30.2431&longitude=120.1489'
+               '&current=temperature_2m,weather_code,wind_speed_10m,cloud_cover,visibility,'
+               'relative_humidity_2m,precipitation&daily=sunrise,sunset&timezone=Asia%2FShanghai'
+               '&forecast_days=1&wind_speed_unit=ms&timeformat=unixtime')
+        try:
+            with urllib.request.urlopen(url, timeout=3.2) as upstream:
+                result = dict(status=upstream.status, data=json.loads(upstream.read(65536)))
+        except urllib.error.HTTPError as exc:
+            result = dict(status=exc.code)
+        except (ValueError, OSError):
+            result = dict(status=0)
+        payload = json.dumps(result).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(payload)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(payload)
+
     def send_head(self):
+        if self.path == '/weather.json':
+            return self.weather()
         try:
             path = resource(self.path)
             stat = path.stat()
@@ -109,6 +137,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-Length', str(self.limit))
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Accept-Ranges', 'bytes')
+            if path == ROOT / 'data.json':
+                self.send_header('X-Westlake-Weather', 'local')
             self.send_header('Last-Modified', modified)
             self.send_header('ETag', etag)
             cache = 'private, max-age=3600' if ARCHIVE in path.parents else 'no-cache'

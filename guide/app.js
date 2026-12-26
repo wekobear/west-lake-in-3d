@@ -1,3 +1,4 @@
+import {SongWorld} from './song/world.js';
 import {bindDialogs} from './focus.js';
 import {Excursion} from './tour.js';
 import {addRegion} from './city.js';
@@ -82,7 +83,9 @@ function bootFail(msg) {
   btn.onclick = () => location.reload();
 }
 
+let localWeather = false;
 const fetchJSON = (url) => fetch(url).then((r) => {
+  if(r.headers.get('X-Westlake-Weather')==='local')localWeather=true;
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r.json();
 });
@@ -192,6 +195,10 @@ class Guide {
 
     window.addEventListener('keydown', (e) => {
       if (document.querySelector("dialog[open]") || e.target?.matches("select") || (e.target && /input|textarea/i.test(e.target.tagName))) return;
+      if(this.view?.song){
+        if(!e.defaultPrevented)this.view.song.key(e);
+        return;
+      }
       if (e.key >= '1' && e.key <= '5') this.go(SPOT_IDS[+e.key - 1]);
       else if (e.key === '0' || e.key === 'Escape') this.go('overview');
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -231,7 +238,7 @@ class Guide {
     $('#hours').hidden=mode==='flat';
     document.body.classList.toggle('is-flat',mode==='flat');
     this.view = view;
-    this.reapply();
+    this.reapply();this.view.syncSong?.();
   }
 
   /** 视图切换或重建后恢复当前景与路线 */
@@ -255,6 +262,7 @@ class Guide {
       const button = $(`#spotnav [data-spot="${this.spot}"]`);
       (button?.getClientRects().length ? button : $('#btn-north')).focus({preventScroll:true});
     }
+    this.view.song?.dispose();
     this.assets.clear();
     this.spot = id === 'overview' ? null : id;
     this.route = null;
@@ -269,7 +277,7 @@ class Guide {
       this.view.clearRoute();
     }
     this.syncNav();
-    this.assets.sync(destination);if(!this.spot||this.mode!=='three')this.assets.remember();
+    this.assets.sync(destination);this.view.syncSong?.();if(!this.spot||this.mode!=='three')this.assets.remember();
   }
 
   selectRoute(idx) {
@@ -390,7 +398,8 @@ class ThreeView {
     this.onResize = () => {
       this.resize();
       const g=this.guide;
-      if(!g.spot)this.overview(true);
+      if(this.song)this.song.resize();
+      else if(!g.spot)this.overview(true);
       else if(g.route!=null){this.tween=null;this.frameRouteInstant(g.data.routes[g.spot][g.route].map(toThree))}
       else g.assets.applyLens();
     };
@@ -440,7 +449,8 @@ class ThreeView {
     this.controls.target.copy(this.center);
     this.controls.addEventListener('change',()=>{this.dirty=true;});
     this.controls.addEventListener('start', () => {
-      if(this.guide.trip.playing)this.guide.trip.stop();
+      if(this.song)this.song.interrupt();
+      else if(this.guide.trip.playing)this.guide.trip.stop();
       else if(this.guide.assets.pendingView)this.guide.assets.takeOver();
       else this.tween=null;
     });
@@ -498,7 +508,7 @@ class ThreeView {
         return
       }
       const hit = this.pick(e.clientX, e.clientY, this.hitSpheres);
-      if (hit) this.guide.go(hit.object.userData.spotId);
+      if (hit) {const id=hit.object.userData.spotId; if(this.song)this.song.ui.selectScene(id);else this.guide.go(id)}
     },{signal:this.events.signal});
     // A touch generates click after pointerup. Wait until it has a stable target
     // so that a label cannot also activate on the very tap that requested it.
@@ -517,6 +527,12 @@ class ThreeView {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hits = this.raycaster.intersectObjects(objects, false);
     return hits[0] || null;
+  }
+
+  syncSong(){
+    if(this.disposed||this.guide.view!==this||!this.basin?.ready||this.guide.spot||
+       this.guide.trip.playing||new URLSearchParams(location.search).has('classic'))return;
+    this.song??=new SongWorld(this);
   }
 
   loadGLB(onProgress) {
@@ -553,8 +569,8 @@ class ThreeView {
         this.dirty=true;
         this.groundCache.clear();
         addRegion(this).then(()=>{
-          if(!this.disposed)this.basin=basinLayer(this);
-        }).catch(err=>console.warn('杭州区域层不可用，保留原始全湖',err)).finally(()=>resolve(gltf));
+          if(!this.disposed){this.basin=basinLayer(this);return this.basin.loaded}
+        }).catch(err=>console.warn('杭州区域层不可用，保留原始全湖',err)).finally(()=>{this.syncSong();resolve(gltf)});
       }, onProgress, (err) => reject(err || new Error('GLB 加载失败')));
     });
   }
@@ -618,7 +634,7 @@ class ThreeView {
     this.camera.position.lerpVectors(tw.fromPos,tw.toPos,e).addScaledVector(tw.drift,4*e*(1-e));
     this.controls.target.lerpVectors(tw.fromTgt, tw.toTgt, e);
     if(tw.fromFov!=null){
-      if(k===1)this.camera.near=.048;
+      if(k===1)this.camera.near=this.song?clamp(tw.toPos.y*.01,.12,2):.048;
       this.camera.fov=THREE.MathUtils.lerp(tw.fromFov,tw.toFov,e);
       this.camera.updateProjectionMatrix();
     }
@@ -851,7 +867,7 @@ class ThreeView {
       // basin before selecting lights, foliage, reflection and LOD for this draw.
       if(assets.active?.site&&!assets.nearSite(this,assets.active.site))assets.takeOver();
       const active=assets.active;
-      this.daylight.update(now,active);
+      if(this.song)this.song.update(now);else this.daylight.update(now,active);
       if(!REDUCED&&(!active||weather.value.x>0)){
         weather.value.z=now*.001;this.dirty=true;
       }
@@ -867,7 +883,7 @@ class ThreeView {
         tmp.copy(pos).sub(this.camera.position);
         const dist = tmp.length();
         const front = tmp.dot(camDir) > 0;
-        const show=front&&dist>=480&&!this.guide.spot&&!this.guide.trip.playing;
+        const show=!this.song&&front&&dist>=480&&!this.guide.spot&&!this.guide.trip.playing;
         if(show){
           tmp.copy(pos).project(this.camera);
           el.style.left = `${((tmp.x * 0.5 + 0.5) * w).toFixed(1)}px`;
@@ -925,8 +941,11 @@ class ThreeView {
       this.basin?.paint(!active);
 
       try {
-        this.basin?.reflect(now,this.guide.high);
-        this.renderer.render(this.scene, this.camera);
+        if(this.song)this.song.draw(now);
+        else{
+          this.basin?.reflect(now,this.guide.high);
+          this.renderer.render(this.scene, this.camera);
+        }
         this.painted=true;
       }
       finally {this.basin?.paint(false)}
@@ -939,6 +958,7 @@ class ThreeView {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
     this.clearRoute();
+    this.song?.dispose();
     this.region?.dispose();this.basin?.dispose();this.controls && this.controls.dispose();
     this.scene && this.scene.traverse((o) => {
       if(o.isInstancedMesh)o.dispose();
@@ -1321,6 +1341,7 @@ async function main() {
   }
 
   const guide = new Guide(data, facts);
+  guide.localWeather=localWeather;
   window.__guide = guide; // 调试/验收钩子
   const canvas = $('#gl');
   const useFlat = guide.forceFlat || !hasWebGL();

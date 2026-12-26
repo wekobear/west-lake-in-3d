@@ -83,6 +83,8 @@ function streets(data, parts, end){
     float ledge=1.-smoothstep(.0,1.1,info.y-info.x);
     wall*=1.+mix((.10*trim-.33*panes),-.082,far)+.20*ledge;
     wall=mix(wall,vec3(.47,.484,.46)*(.82+.53*info.z),top);
+    // In low light the unlit shore facades recede behind the pagoda.
+    wall*=mix(vec3(1.),vec3(.22,.32,.44),season.z*(1.-.8*light));
     vec3 tint=mat3(vec3(1.09,.93,.78),vec3(1.,.996,1.),vec3(1.15,.66,.38))*season;
     vec3 rgb=climate(wall*(vec3(.09,.128,.15)+sky*ao*tint*.75));
     // Mip-like blend to stable lit floors as individual windows become subpixel.
@@ -220,7 +222,8 @@ export async function addRegion(view){
    const solo=!!active&&!active.sky;
    city.visible=woods.visible=land.visible=!solo;
    woods.count=high?trees:Math.round(trees*.62);
-   sky.visible=!active;rain.visible=!solo&&weather.value.x>.001;
+   sky.visible=!active&&!view.song;rain.visible=!solo&&!view.song&&weather.value.x>.001;
+   if(view.song)city.visible=view.song.layers.buildings;
   },
   dispose(){tex.dispose();sky.removeFromParent()}
  };

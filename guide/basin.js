@@ -130,11 +130,13 @@ export function basinLayer(view){
  };
  state.paint=enabled=>{
   if(!state.ready||enabled===state.active)return;
-  for(const [o,original,temp] of items)o.material=enabled?temp:original;
+  for(const [o,original,temp] of items){
+   if(o!==state.surface||!view.song)o.material=enabled?temp:original;
+  }
   state.active=enabled;
  };
  state.dispose=()=>{pass.rt.dispose();disposed=true;state.paint(false);noise.dispose();tex?.dispose();earth?.dispose();lake?.dispose()};
- new TextureLoader().load(new URL('./detail/basin.png',import.meta.url).href,t=>{
+ state.loaded=new TextureLoader().loadAsync(new URL('./detail/basin.png',import.meta.url).href).then(t=>{
   if(disposed||view.disposed){t.dispose();return}
   tex=t;tex.anisotropy=2;
   earth=relief(t,noise,false,pass);lake=relief(t,noise,true,pass);
@@ -142,12 +144,12 @@ export function basinLayer(view){
    if(!o.isMesh||o.isInstancedMesh)return;
    const label=o.material.name,wet=label.startsWith('湖水  |  近涟');
    if(!wet&&!label.startsWith('林带 ')&&!(label==='岸草 · 结缕草'&&o.geometry.attributes.position.count>=15000))return;
-   if(wet)pass.surface=o;
+   if(wet)state.surface=pass.surface=o;
    items.push([o,o.material,wet?lake:earth]);
   });
-  state.count=items.length;
+  state.texture=t;state.count=items.length;
   state.ready=items.length===7;
   view.dirty=true;
- },undefined,()=>{ /* The original terrain palette still works offline. */ });
+ });
  return state;
 }

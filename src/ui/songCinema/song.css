@@ -334,3 +334,11 @@ h3 { padding: 15px 0 10px; }
   [aria-pressed=true], [aria-current=true] { border: 2px solid Highlight; }
   button:focus-visible, .clock:focus-within { outline: 2px dashed Highlight; }
 }
+
+#read { width: calc(100% - 28px); margin: 0 14px 7px; background: #1a564911; font-family: var(--song); }
+#essence { margin-top: 5px; font: 13px/1.65 "PingFang SC",sans-serif; color: #f7ecd2; }
+#essence:empty, #temp:empty { display:none; }
+.settings:focus-within { scroll-behavior: auto; }
+@container (max-height: 510px) {
+  #scenery { max-height: calc(100cqh - 95px); overflow-y: auto; }
+}

@@ -162,11 +162,13 @@ export function createSkyAtmosphere(atmosphere: Atmosphere) {
         vec2 drift=vec2(.003,.001)*windSpeed*elapsed;
         float veil=cirrus(p*.71-drift*.44);
         float f=cirrus(p+vec2(1.34*veil,.16*veil)-drift);
-        float cover=smoothstep(.54-.22*haze,.79-.13*haze,f+.11*veil);
+        float cover=smoothstep(.49-.22*haze,.76-.13*haze,f+.11*veil);
+        float glow=smoothstep(.02,.31,h)*dusk();
+        sky=mix(sky,vec3(.157,.126,.23),glow*.87);
         cover*=smoothstep(.0,.14,h)*(.72+.24*haze);
         float scatter=pow(mu,5.)*(.38+.62*dusk());
         vec3 cloud=mix(vec3(.48,.59,.68),vec3(1.08,1.13,1.12),veil);
-        cloud=mix(cloud,vec3(.21,.065,.14)+vec3(1.25,.39,.13)*veil,min(1.,1.41*dusk()));
+        cloud=mix(cloud,vec3(.087,.04,.12)+vec3(1.64,.45,.098)*pow(veil,2.),min(1.,1.41*dusk()));
         cloud+=sunlightColor()*scatter*(.3+.9*veil);
         cloud=mix(vec3(.034,.05,.073),cloud,daylight());
         float moon=length(d-moonDirection);

@@ -1,4 +1,24 @@
-# 西湖入画 v0.2.0 本地核验
+# 西湖入画 v0.2.1 本地核验
+
+挂载归档，使用本机 Chrome、Node 24 和 Playwright（安装位置见下）。在仓库根目录执行 `XH_HOST=127.0.0.1 XH_PORT=5230 python3 -B guide/local.py`。另一个终端执行以下命令，结束后在服务终端按 Ctrl+C。
+
+```sh
+export XH_PORT=5230
+node scripts/build_guide.mjs --check
+node src/content/xihuScenicData.verify.mjs
+python3 -B tests/v021-assets.py
+node tests/v021-views.cjs
+node tests/v021.cjs
+```
+
+- `v021-assets.py` 从同源服务顺序读取全部 109 个 GLB，核对分块、大小、531 个源几何编号、缓冲区范围与放置矩阵总长。
+- `v021-views.cjs` 检查四种画幅下十景的三种视角和 36 个资料机位。向下射线检查相机高度，面向目标的射线检查前 92% 路径内的 `lake.glb` 和城市建筑，留出目标自身的体积。另验 `#duan/258` 近景直达与返回。
+- `v021.cjs` 以 DPR 1、正常动效和 Metal 运行，按高度参数可仅跑个别视口。390 宽的两个视口为触屏模拟。就绪时间含雷峰塔精模、片头消隐和 GPU finish，取单次样本。四种光景分别从当前三维画布读取 42×26 RGB 样本，比较相邻状态平均绝对差。检查 HUD 留白、热区、重叠、触摸、键盘、滚动、五个图层、三视角、十景落点、巡游自动换景及 Esc，实际下载、解码和检查 PNG 画面。控制台错误、警告、页面异常、外部资源请求、HTTP 错误均会使检查失败。
+- 390×568 模拟限流，390×844 模拟无响应，1440×900 经本机服务访问真实上游，1920×1080 使用带当前时间戳的接口样例。样例仅验证成功路径。分辨率、控制台、坐标及像素记录写到 `scratch/v021/`，四张实拍图写到 `/tmp/xihu-v021-*.png`。
+
+## v0.2.0 历史验收
+
+以下脚本的全景控件针对 v0.2.0。复核旧版时使用对应工作树。
 
 在仓库根目录操作。需要已挂载的 R62 导览目录、Python 3.10 以上、Node.js、Google Chrome 和可从 Node 加载的 Playwright。本机使用 Apple Silicon 与 Chrome 的 Metal 后端。浏览器运行时无需 CDN。若已有 Playwright，直接使用已有模块路径。缺少时可仅在忽略目录下安装测试工具。
 

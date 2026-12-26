@@ -6,7 +6,7 @@ export const viewLabels = { aerial: '全景鸟瞰', boat: '画舫游船', walk: 
 export const seasons = /** @type {const} */ (['rain', 'lotus', 'sunset', 'snow'])
 export const layers = /** @type {const} */ (['landmarks', 'buildings', 'routes', 'particles', 'depth'])
 const seasonNames = ['烟雨', '晴荷', '夕照', '残雪']
-const layerNames = ['精模地标', '城市建筑群', '游船航线', '气象粒子', '景深氛围']
+const layerNames = ['精模地标', '城市建筑群', '游船与环湖绿道', '气象粒子', '宋画氛围润色']
 
 /** @param {number} i */
 export const ordinal = i => String(i + 1).padStart(2, '0')
@@ -52,6 +52,7 @@ const gallery = `
       <button id="next" aria-label="向后翻卷">${icon('right')}</button>
       <button data-close aria-label="收起西湖十景">${icon('close')}</button>
     </header>
+    <button id="read" hidden>诗文 · 机位 · 游线</button>
     <div class="strip" tabindex="-1">
       ${scenes.map((scene,i) => `<button class="card" data-scene="${scene.id}" aria-label="${scene.name}">
         ${vignette(scene.id)}<span><small>${ordinal(i)}</small>${scene.name}</span></button>`).join('')}
@@ -79,7 +80,7 @@ export const template = `
   ${weather}
   <div class="caption jade" hidden>
     <div><span id="number"></span><strong id="name"></strong><span class="dots" aria-hidden="true">${scenes.map(() => '<i></i>').join('')}</span></div>
-    <p id="verse"></p>
+    <p id="verse"></p><p id="essence"></p>
   </div>
   <nav class="dock jade" aria-label="观景导演台">
     <button id="open" aria-controls="scenery" aria-expanded="false">${icon('scroll')}西湖十景${icon('up')}</button>
@@ -90,6 +91,7 @@ export const template = `
     <button id="view" aria-controls="lenses" aria-expanded="false"></button>
     <section class="sheet paper" id="lenses" aria-label="选择视角" hidden>
       ${views.map(key => `<button data-view="${key}">${icon(key)}${viewLabels[key]}${icon('tick')}</button>`).join('')}
+      <button id="home" hidden>回到开卷</button>
     </section>
   </nav>
   <div class="notice jade" role="status" aria-live="polite" aria-atomic="true"></div>

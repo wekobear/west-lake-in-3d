@@ -5,6 +5,7 @@ export type Layer = 'landmarks' | 'buildings' | 'routes' | 'particles' | 'depth'
 export interface Scene {
   readonly id: SceneId
   readonly name: string
+  readonly essence?: string
   readonly verse: readonly [string, string]
 }
 export interface Flight {
@@ -47,6 +48,9 @@ export interface Postcard {
   coordinates?: Coordinates
 }
 export interface SongCinemaCallbacks {
+  chapters?: readonly Scene[]
+  onRead?(): void
+  onHome?(): void
   onFlyTo?(scene: Scene, flight: Flight): void
   /** Optional eased progress. Interpolate from the pose saved by onFlyTo. */
   onFlightFrame?(scene: Scene, progress: number, flight: Flight): void
@@ -74,6 +78,8 @@ export interface SongCinemaCallbacks {
 }
 export interface SongCinemaUI {
   readonly element: HTMLElement
+  home(): void
+  setSky(key: Atmosphere, minute: number, sunrise: string, sunset: string, follow?: boolean): void
   selectScene(id: SceneId): void
   setTour(playing: boolean): void
   setWeather(weather: WeatherInput): void
