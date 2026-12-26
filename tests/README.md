@@ -1,0 +1,40 @@
+# R63 本地核验
+
+在仓库根目录操作。需要已挂载的 R62 导览目录、Python 3.10 以上、Node.js、Google Chrome 和可从 Node 加载的 Playwright。本机使用 Apple Silicon 与 Chrome 的 Metal 后端。浏览器运行时无需 CDN。若已有 Playwright，直接使用已有模块路径。缺少时可仅在忽略目录下安装测试工具。
+
+```sh
+npm install --prefix "$PWD/scratch/browser" --no-save playwright@1.63.0
+export NODE_PATH="$PWD/scratch/browser/node_modules"
+```
+
+## 本地候选
+
+用一个终端运行 `python3 -B guide/local.py`。脚本均访问本机 5207，在另一个终端依次执行以下检查。完成后回到服务终端按 Ctrl+C。所有测量、截图及页面状态放在 `scratch/r63-compare/`，同名结果会更新。
+
+```sh
+python3 -B tests/assets.py
+node tests/tour.cjs
+node tests/links.cjs
+node tests/models.cjs
+node tests/motion.cjs
+node tests/capture.cjs R63
+node tests/load.cjs R63
+```
+
+- `assets.py` 检查归档映射、本地优先、自定义路径、穿越与符号链接、GET/HEAD、Range、缓存和史料摘要。逐一校验 109 个 GLB 的文件头及声明长度，不全量解码。
+- `models.cjs` 关闭浏览器 HTTP 缓存，逐包用导览自身的加载器解析全部 GLB，检查 531 个网格的归属、索引面数、包围球、材质和矩阵总长度。此项会从映像读取约 1.07 GB，不导出二进制文件。
+- `tour.cjs` 以减弱动态效果在 390×568、390×844、1440×900、1920×1080 运行全湖、五景十线、精模、时辰、图鉴、键盘焦点、影片分章及静态图。断言页面无脚本或控制台错误、HTTP 错误、外站请求、横向溢出及小于 44 像素的可见操作控件。可追加视口高度单独执行，如 `node tests/tour.cjs 568`。时间取就绪后再等两次动画帧回调，含正常操作的上下文。
+- `links.cjs` 启用常规动效，为每个直达链接新建页面。在 390×844、DPR 2 和 1440×900、DPR 1 检查 `#catalog`、`#duan/B5`、`#duan/390`、`#ping/G4`。
+- `motion.cjs` 另测时辰过渡、模拟拖动与双指缩放、横屏、全件和局部。最后主动注入无 Range、缺损清单及损坏的总览模型，预期出现相应告警，核对保底画面与重试。
+- `load.cjs` 在 390×844、1440×900 各开三组新浏览器上下文，每组首访后同页回访。以减弱动态效果测总览就绪且开屏消失、B5 精模就绪及 B5 切换到 390，就绪后再等两次动画帧并调用 `gl.finish()`。传输量是该时间点的 Resource Timing 快照。系统磁盘缓存与 GPU 缓存未清空。建议单独运行，保留原始波动。
+
+## 复现前后对照
+
+原版和候选共用端口，须先停掉当前服务。启动原版时指定端口并关闭 Python 字节码缓存，保持归档只读。
+
+```sh
+export WESTLAKE_ARCHIVE_GUIDE='/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide'
+XH_PORT=5207 python3 -B "$WESTLAKE_ARCHIVE_GUIDE/local.py"
+```
+
+在另一个终端运行 `node tests/capture.cjs R62` 和 `node tests/load.cjs R62`。关闭原服务，按上面的候选步骤采集 R63。两版均使用 1440×900、390×844、DPR 1 和减弱动态效果。运行 `python3 -B tests/compare.py` 逐项比对视角、画布尺寸、摆放数和页面宽度，再打开 `scratch/r63-compare/index.html` 目视核对 22 对画面。点击单幅图可看原尺寸。

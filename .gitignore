@@ -1,0 +1,9 @@
+/scratch/
+/guide/detail/
+/guide/film/
+/guide/frames/
+/guide/lake.glb
+/guide/crowns.bin
+/guide/bosque.bin
+__pycache__/
+.DS_Store
