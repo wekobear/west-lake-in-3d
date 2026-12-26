@@ -8,7 +8,7 @@ fs.mkdirSync(dir,{recursive:true})
 const ids = ['duan','su','lei','san','ping','qu','hua','liu','shuang','nan']
 const sizes = [[390,568],[390,844],[1440,900],[1920,1080]]
 const args = ['--use-gl=angle','--use-angle=metal','--enable-gpu']
-const output = id=>'/tmp/xihu-v021-'+id+'.png'
+const output = id=>(process.env.XH_EVIDENCE || '/tmp')+'/xihu-v021-'+id+'.png'
 function measure() {
   const ui = __guide.view.song.ui, root = ui.element.shadowRoot
   const rect = el => el.getBoundingClientRect()
@@ -59,6 +59,15 @@ async function visit(browser,width,height) {
   const until=(fn,arg)=>p.waitForFunction(fn,arg,{timeout:30000})
   const wait=async()=>until(()=>!__guide.view.tween&&!__guide.view.song.change)
   const focus=async s=>assert.ok(await $(s).evaluate(el=>el===el.getRootNode().activeElement),'focus '+s)
+  // Exercise native and shadow-root boundaries using real keyboard events.
+  const wrap=async (first,last)=>{
+    await first.focus()
+    for(const [action,target] of [['Shift+Tab',last],['Tab',first]]) {
+      await key(action)
+      assert.ok(await target.evaluate(el=>document.hasFocus()&&el===el.getRootNode().activeElement),
+        action+' should wrap to '+target)
+    }
+  }
   const check=async label=>{
     const m=await p.evaluate(measure)
     stats.min=Math.min(stats.min,m.min)
@@ -193,13 +202,19 @@ async function visit(browser,width,height) {
     if(height===568)assert.ok(stats.scroll[0]>120&&stats.scroll[1]===0)
     await focus('[data-layer=depth]')
     for(const l of layers.slice(0,-1).reverse()){await key('Shift+Tab');await focus('[data-layer='+l+']')}
+    await wrap($('#sky [data-close]'),$('[data-layer=depth]'))
     await key('Escape');await focus('#weather')
     await go('#open');await check('scroll')
+    await wrap($('#prev'),$('[data-scene=nan]'))
+    await $('[data-scene=duan]').focus()
     await key('End');await focus('[data-scene=nan]')
     await key('Shift+Tab');await focus('[data-scene=shuang]')
     await key('Home');await focus('[data-scene=duan]')
     await go('#read')
     await p.locator('#anthology').waitFor()
+    const book=p.locator('#anthology[open]')
+    const bookEdges=()=>wrap(book.locator('header button'),book.locator('footer a'))
+    await bookEdges()
     const menus=p.locator('#anthology select')
     stats.volumes=[]
     for (let i=0;i<5;i++) {
@@ -207,7 +222,17 @@ async function visit(browser,width,height) {
       stats.volumes.push(await menus.last().locator('option').count())
     }
     assert.deepEqual(stats.volumes,[10,31,36,52,16])
+    await bookEdges() // no take button in the routes volume
     await key('Escape');await focus('#open')
+    await go('#open');await go('#read')
+    await p.locator('#inspect').click()
+    const library=p.locator('#library[open]')
+    await library.locator('.thumb-card').first().waitFor()
+    await wrap(library.locator('form button'),library.locator('.lib-more'))
+    await key('Escape');await focus('#open')
+    await go('#view')
+    await wrap($('[data-view=aerial]'),$('#home'))
+    await key('Escape');await focus('#view')
     console.log(id,'weather',stats.weather,'camera / tour')
     for(const mode of ['boat','walk','aerial']) {
       await go('#view');await check('view '+mode);await go('[data-view='+mode+']')
@@ -240,6 +265,16 @@ async function visit(browser,width,height) {
       stats.scenes.push(state)
       if (height===900 && name==='su')await p.screenshot({path:output('mist-desktop')})
       if (name==='lei') {
+        // Select again to guarantee a fresh 5.2 s caption even on slow GPUs.
+        await go('#open');await go('[data-scene=lei]')
+        const selected=Date.now()
+        await go('#open');await go('#read')
+        assert.ok(await book.isVisible() && await $('.caption').isVisible())
+        await key('Escape')
+        stats.bookEscapeMs=Date.now()-selected
+        assert.ok(stats.bookEscapeMs<5200 && await book.isHidden() && await $('.caption').isVisible())
+        await focus('#open')
+        await wait()
         const saved=p.waitForEvent('download')
         await go('#save')
         const png=await saved
@@ -263,6 +298,9 @@ async function visit(browser,width,height) {
     await check('subtitle')
     assert.ok((await $('#essence').innerText()).length>5)
     await until(()=>__guide.view.song.current.id==='su'&&!__guide.view.tween)
+    await go('#weather')
+    await key('Escape');await focus('#weather')
+    assert.equal(await $('#tour').getAttribute('aria-pressed'),'true')
     await key('Escape')
     assert.equal(await $('#tour').getAttribute('aria-pressed'),'false')
     assert.ok(await $('.caption').isHidden())

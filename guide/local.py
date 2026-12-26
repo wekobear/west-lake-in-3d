@@ -1,23 +1,77 @@
 """Read-only local tour. Local files take precedence over six archival assets."""
 import errno
+from io import BytesIO
 import json
 import urllib.error
 import urllib.request
 import http.server
 import os
 from pathlib import Path
+import plistlib
 import re
+import subprocess
 import sys
 from urllib.parse import unquote
 import webbrowser
+import zlib
 
 ROOT = Path(__file__).resolve().parent
-ARCHIVE = Path(os.environ.get(
-    'WESTLAKE_ARCHIVE_GUIDE',
-    '/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide',
-)).expanduser().resolve()
+
+
+def archive_guide():
+    if location := os.getenv('WESTLAKE_ARCHIVE_GUIDE'):
+        return Path(location).expanduser().resolve()
+    # Resolve the mounted volume by name, including a nonstandard mount point.
+    if sys.platform == 'darwin':
+        try:
+            info = subprocess.check_output(
+                ['/usr/sbin/diskutil', 'info', '-plist', '西湖入画 v0.1.1'],
+                stderr=subprocess.DEVNULL, timeout=3)
+            mount = plistlib.loads(info).get('MountPoint')
+            if mount:
+                return Path(mount).resolve() / 'mac-mini-blender-60-4k-https/outputs/guide'
+        except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException):
+            pass
+    return ROOT
+
+
+ARCHIVE = archive_guide()
 FOLDERS = {'detail', 'film', 'frames'}
 FILES = {'lake.glb', 'crowns.bin', 'bosque.bin'}
+PUBLIC_TYPES = {'.css', '.js', '.json', '.bin', '.glb', '.jpg', '.png', '.webp', '.mp4'}
+LOCAL_PATH = re.compile(rb'/(?:Users|Volumes|home|private|tmp|var|mnt|media)/|(?<![a-z])[a-z]:[\\/]|file:///', re.I)
+
+
+def private_text(kind, data):
+    key, value = data.split(b'\0', 1)
+    if kind == b'zTXt':
+        value = zlib.decompress(value[1:])
+    elif kind == b'iTXt':
+        language, translated, text = value[2:].split(b'\0', 2)
+        value = zlib.decompress(text) if value[0] else text
+        key = b'\0'.join((key, language, translated))
+    return LOCAL_PATH.search(key + b'\0' + value) or value.lstrip().startswith((b'/', b'\\\\'))
+
+
+def public_png(raw):
+    """Drop private text only. Preserve IDAT, colour profiles and all other chunks verbatim."""
+    if not raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        raise ValueError
+    start = offset = 8
+    clean = [raw[:8]]
+    while offset + 12 <= len(raw):
+        kind = raw[offset + 4:offset + 8]
+        end = offset + 12 + int.from_bytes(raw[offset:offset + 4], 'big')
+        if end > len(raw):
+            raise ValueError
+        if kind in (b'tEXt', b'iTXt', b'zTXt') and private_text(kind, raw[offset + 8:end - 4]):
+            clean.append(raw[start:offset])
+            start = end
+        if kind == b'IEND':
+            clean.append(raw[start:end])
+            return b''.join(clean)
+        offset = end
+    raise ValueError
 
 
 def resource(target):
@@ -102,12 +156,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.weather()
         try:
             path = resource(self.path)
+            if path.suffix not in PUBLIC_TYPES and path not in (ROOT / 'index.html', ROOT / 'vendor/LICENSE'):
+                raise PermissionError
             stat = path.stat()
-        except (PermissionError, ValueError, RuntimeError):
+            # Filter the mounted read-only archive too. All HTTP validators
+            # and byte ranges must refer to this same public representation.
+            png = public_png(path.read_bytes()) if path.suffix == '.png' else None
+        except (PermissionError, ValueError, RuntimeError, zlib.error):
             return self.send_error(403)
         except OSError:
             return self.send_error(404)
-        size = stat.st_size
+        size = len(png) if png is not None else stat.st_size
         etag = f'"{stat.st_ino:x}-{stat.st_mtime_ns:x}-{size:x}"'
         modified = self.date_time_string(stat.st_mtime)
         if self.headers.get('If-None-Match') == etag:
@@ -126,7 +185,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-Length', '0')
             self.end_headers()
             return None
-        f = path.open('rb')
+        f = BytesIO(png) if png is not None else path.open('rb')
         try:
             f.seek(start)
             self.limit = end - start + 1
@@ -141,7 +200,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('X-Westlake-Weather', 'local')
             self.send_header('Last-Modified', modified)
             self.send_header('ETag', etag)
-            cache = 'private, max-age=3600' if ARCHIVE in path.parents else 'no-cache'
+            cache = 'private, max-age=3600' if png is None and ARCHIVE != ROOT and ARCHIVE in path.parents else 'no-cache'
             self.send_header('Cache-Control', cache)
             self.end_headers()
             return f
@@ -152,7 +211,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def copyfile(self, source, dest):
         # Flush headers first. A blocking socket can stream a large segment
         # straight from the mounted image without buffering it in Python.
-        if self.limit >= 1024 * 1024:
+        if self.limit >= 1024 * 1024 and not isinstance(source, BytesIO):
             dest.flush()
             self.connection.sendfile(source, offset=source.tell(), count=self.limit)
             return

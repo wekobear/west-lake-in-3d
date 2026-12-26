@@ -1,7 +1,7 @@
 """Rebuild the local Hangzhou LOD from registered R47 layers. Never writes to inputs."""
 import argparse
 import json
-import os
+import sys
 from pathlib import Path
 import re
 from struct import pack, unpack
@@ -16,7 +16,6 @@ from lake_surface import water_triangles
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / 'guide'
-ARCHIVE = '/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide'
 # Fixed frame in east/north metres. Sampling at texel centres, no geographic reprojection.
 LEFT, TOP, SIDE = -8000, 9600, 1920
 
@@ -190,8 +189,10 @@ def build(data, archive):
 
 
 if __name__ == '__main__':
+    sys.path.insert(0, str(GUIDE))
+    from local import ARCHIVE
     parser = argparse.ArgumentParser()
     parser.add_argument('--data', type=Path, default=ROOT.parent/'feat-geo-api-setup/data/processed')
-    parser.add_argument('--archive', type=Path, default=Path(os.environ.get('WESTLAKE_ARCHIVE_GUIDE', ARCHIVE)))
+    parser.add_argument('--archive', type=Path, default=ARCHIVE)
     args = parser.parse_args()
     build(args.data, args.archive)

@@ -6,15 +6,22 @@
 export XH_PORT=5230
 node scripts/build_guide.mjs --check
 node src/content/xihuScenicData.verify.mjs
+python3 -B tests/pack.py --running
+python3 -B tests/assets.py
+python3 -B tests/v021-privacy.py
 python3 -B tests/v021-assets.py
+node tests/models.cjs
 node tests/v021-views.cjs
 node tests/v021.cjs
+node tests/tour.cjs
 ```
 
+- `pack.py --running` 复用已启动的服务检查区域包和分段读取，不另开端口。`tour.cjs` 从 `?classic=1` 进入五景导览。
+- `v021-privacy.py` 检查启动器、运维脚本和说明文档的访问限制，扫描仓库和预览 PNG，核对三类文本块、压缩形式、缓存和分段响应。
 - `v021-assets.py` 从同源服务顺序读取全部 109 个 GLB，核对分块、大小、531 个源几何编号、缓冲区范围与放置矩阵总长。
 - `v021-views.cjs` 检查四种画幅下十景的三种视角和 36 个资料机位。向下射线检查相机高度，面向目标的射线检查前 92% 路径内的 `lake.glb` 和城市建筑，留出目标自身的体积。另验 `#duan/258` 近景直达与返回。
 - `v021.cjs` 以 DPR 1、正常动效和 Metal 运行，按高度参数可仅跑个别视口。390 宽的两个视口为触屏模拟。就绪时间含雷峰塔精模、片头消隐和 GPU finish，取单次样本。四种光景分别从当前三维画布读取 42×26 RGB 样本，比较相邻状态平均绝对差。检查 HUD 留白、热区、重叠、触摸、键盘、滚动、五个图层、三视角、十景落点、巡游自动换景及 Esc，实际下载、解码和检查 PNG 画面。控制台错误、警告、页面异常、外部资源请求、HTTP 错误均会使检查失败。
-- 390×568 模拟限流，390×844 模拟无响应，1440×900 经本机服务访问真实上游，1920×1080 使用带当前时间戳的接口样例。样例仅验证成功路径。分辨率、控制台、坐标及像素记录写到 `scratch/v021/`，四张实拍图写到 `/tmp/xihu-v021-*.png`。
+- 390×568 模拟限流，390×844 模拟无响应，1440×900 经本机服务访问真实上游，1920×1080 使用带当前时间戳的接口样例。样例仅验证成功路径。分辨率、控制台、坐标及像素记录写到 `scratch/v021/`，四张实拍图默认写到 `/tmp/xihu-v021-*.png`，可用 `XH_EVIDENCE` 指向已有输出目录。另测三个抽屉、湖山志和模型图鉴的双向键盘循环，选景字幕和巡游显示期间第一次 Esc 只关闭顶层界面并归焦。
 
 ## v0.2.0 历史验收
 
@@ -66,7 +73,7 @@ node tests/load.cjs R63
 原版和候选共用端口，须先停掉当前服务。启动原版时指定端口并关闭 Python 字节码缓存，保持归档只读。
 
 ```sh
-export WESTLAKE_ARCHIVE_GUIDE='/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide'
+export WESTLAKE_ARCHIVE_GUIDE="${WESTLAKE_ARCHIVE_GUIDE:?请先设置只读归档中 outputs/guide 的路径}"
 XH_PORT="${XH_PORT:-5209}" python3 -B "$WESTLAKE_ARCHIVE_GUIDE/local.py"
 ```
 

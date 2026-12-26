@@ -6,7 +6,7 @@ from pathlib import Path
 from struct import iter_unpack, unpack_from
 import subprocess
 import sys
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 path = ROOT/'guide/hangzhou.bin'
@@ -21,8 +21,8 @@ assert len(png) < 5_000_000 and unpack_from('>II', png, 16) == (1920, 1920)
 sys.path.insert(0, str(ROOT/'scripts'))
 from lake_surface import water_triangles
 
-archive = Path(os.environ.get('WESTLAKE_ARCHIVE_GUIDE',
-               '/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide'))
+sys.path.insert(0, str(ROOT/'guide'))
+from local import ARCHIVE as archive
 triangles = water_triangles(archive/'lake.glb')
 grid = defaultdict(list)
 
@@ -111,6 +111,17 @@ assert min(coverage) > 50
 print(len(triangles), 'water triangles', round(area,2), 'm², 0 wet parts, 0 crowns within 3 m')
 print(buildings, 'OSM features', parts, 'parts', sources, trees, 'crowns', coverage, len(data), len(png))
 
+def check_range(url):
+    with urlopen(Request(url+'hangzhou.bin', headers={'Range':'bytes=0-19'}), timeout=3) as r:
+        assert r.status == 206 and r.read() == data[:20]
+
+
+# Reuse an existing loopback preview when the caller restricts the listener.
+if '--running' in sys.argv:
+    check_range(f"http://127.0.0.1:{int(os.getenv('XH_PORT', '5209'))}/")
+    print('Preview Range OK')
+    sys.exit(0)
+
 # Let the OS allocate temporary ports. Only read back a local byte range.
 for host in (None, '0.0.0.0'):
     env = {**os.environ, 'XH_PORT':'0'}
@@ -122,9 +133,7 @@ for host in (None, '0.0.0.0'):
     try:
         line = proc.stdout.readline().split()
         assert line[1] == (host or '127.0.0.1'), line
-        from urllib.request import Request
-        with urlopen(Request(line[2]+'hangzhou.bin', headers={'Range':'bytes=0-19'}), timeout=3) as r:
-            assert r.status == 206 and r.read() == data[:20]
+        check_range(line[2])
         print(line[1], 'Range OK')
     finally:
         proc.terminate()

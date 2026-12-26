@@ -8,8 +8,7 @@ import ts from 'typescript'
 
 const dir = fileURLToPath(new URL('.', import.meta.url))
 const guide = join(dir, '../../../guide')
-const archive = process.env.WESTLAKE_ARCHIVE_GUIDE ??
-  '/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https/outputs/guide'
+const archive = process.env.WESTLAKE_ARCHIVE_GUIDE ?? guide
 const out = join(dir, '.evidence')
 mkdirSync(out, { recursive: true })
 const files = new Map()

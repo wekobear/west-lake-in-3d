@@ -69,4 +69,4 @@ node src/visuals/atmosphere/atmosphere.verify.mjs
 
 脚本使用本机 Chrome、独立上下文和 Playwright 内存路由，不监听端口。它要求 WebGL2 返回 Apple Metal 硬件标识。用固定机位分别比较天空、水面、颗粒、跨预设和各后处理参数的像素，记录实例绘制及 GPU 对象创建与删除。报告和四张 PNG 在本目录的 `.evidence/`，由本地复核生成。
 
-可用 `WESTLAKE_ARCHIVE_GUIDE` 指定只读资产目录，默认沿用 `guide/local.py` 的映像路径。找到 `lake.glb` 时还会用原模型渲染四个机位。缺少模型时只保存对照场景，报告中 `lake` 为空。手机档在桌面 Chrome 调整视口和密度验证。
+独立测试默认检查仓库的 `guide/`，使用只读归档时请设置 `WESTLAKE_ARCHIVE_GUIDE` 指向卷内的 `outputs/guide`。找到 `lake.glb` 时还会用原模型渲染四个机位。缺少模型时只保存对照场景，报告中 `lake` 为空。手机档在桌面 Chrome 调整视口和密度验证。

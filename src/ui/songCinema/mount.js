@@ -1,3 +1,4 @@
+import { wrapTab } from './keyboard.js'
 import { scenes } from './scenes.js'
 import { icon } from './art.js'
 import { template, ordinal, views, viewLabels } from './template.js'
@@ -281,8 +282,8 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   renderTour()
   markCurrent()
 
-  // Non-modal panels participate in normal tab order. A canvas click must not steal
-  // focus back from the host, and events over empty glass must still reach the canvas.
+  // Tab stays in the drawer until dismissal. Pointer interactions outside it
+  // still pass through to the canvas without stealing focus back.
   root.addEventListener('focusin', () => {
     const active = root.activeElement
     if (opened && active !== opened.trigger && !opened.body.contains(active)) closePanel(false)
@@ -293,13 +294,15 @@ export function mountSongCinemaUI(container, callbacks = {}) {
   document.addEventListener('pointerdown', outside, { signal, capture: true })
   document.addEventListener('focusin', outside, { signal })
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return
-    if (opened) closePanel()
+    if (event.defaultPrevented || document.querySelector('dialog:modal')) return
+    if (opened && event.key === 'Tab') return wrapTab(event, opened.body)
+    if (event.key !== 'Escape') return
+    if (opened) closePanel(true)
     else if (playing) setTour(false)
     else if (showCaption) dismissCaption()
     else return
     event.preventDefault()
-    event.stopPropagation()
+    event.stopImmediatePropagation()
   }, { signal, capture: true })
   for (const type of ['pointerdown','pointerup','pointermove','click','dblclick','wheel','keydown','keyup','touchstart','touchmove','touchend']) {
     element.addEventListener(type, e => e.stopPropagation(), { passive: true })

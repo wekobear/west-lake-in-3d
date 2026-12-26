@@ -110,11 +110,11 @@ class Guide {
       if([...$('#hours').children].some(b=>b.dataset.hour===saved))this.hour=saved;
     } catch {}
     for(const choice of $('#hours').children)choice.setAttribute('aria-pressed',String(choice.dataset.hour===this.hour));
+    bindDialogs();
     this.bindChrome();
     mountCinema(this);
     this.assets=new InteractiveLake(this);
     this.trip=new Excursion(this);
-    bindDialogs();
   }
 
   spotName(id) {

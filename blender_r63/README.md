@@ -7,7 +7,7 @@
 在本仓库根目录运行。预检只读，需 Python 3.10 以上。原始工程应同时含有 `outputs` 与 `work`。
 
 ```sh
-archive='/Volumes/西湖入画 v0.1.1/mac-mini-blender-60-4k-https'
+archive="${WESTLAKE_ARCHIVE_GUIDE:?请先设置归档中 outputs/guide 的路径}/../.."
 python3 -B blender_r63/baidi.py "$archive"
 ```
 

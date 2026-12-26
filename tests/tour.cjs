@@ -61,7 +61,7 @@ async function visit(browser,width,height){
   for(const [k,r] of Object.entries(report.layout))for(const f of ['overflow','overlaps','hit'])assert.deepEqual(r[f],[],k+' '+f)
  }
  try{
-  await p.goto(url)
+  await p.goto(url+'?classic=1')
   await p.waitForFunction(()=>window.__guide?.view?.basin?.ready&&document.querySelector('#boot.done'))
   await painted()
   report.timing.lake=await now()
