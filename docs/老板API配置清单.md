@@ -17,7 +17,7 @@
 
 [普通用户免费额度](https://documentation.dataspace.copernicus.eu/Quotas.html)中，Sentinel Hub 每月 10,000 次请求、10,000 处理单元（PU），每分钟分别 300 次、300 PU。两项分开计量，一次请求可能消耗多个 PU。最多 10 个有效客户端，普通用户不含 Batch Processing。以平台最新显示为准。
 
-**本轮只做预检。** 用 `python3 scripts/plan_westlake_fetch.py` 看清单。默认七项约 1.54 GB，确认后再由工程侧下载。[逐项证据和执行方法](./数据源实测与拉取说明.md)
+**七项基础数据已完成下载与对齐，无需重复操作。** [查看结果](./西湖七源实测对齐报告.md)或用 `python3 scripts/plan_westlake_fetch.py` 看清单。[逐项证据和执行方法](./数据源实测与拉取说明.md)
 
 ## 复制到本机 .env.local 的模板
 

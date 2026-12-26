@@ -8,6 +8,10 @@
 
 ## 地图与遥感数据工作台
 
+[西湖七源实测对齐报告](./docs/西湖七源实测对齐报告.md) · [R63+ 局部坐标与岸线](./data/alignment/r63_reference.json) · [东岸建筑复核清单](./data/alignment/building_review.json)
+
+七源 11 个原件已于 2026-12-26 在本机完成校验。原件和处理结果不入库，合流前按报告核对摘要。
+
 [老板 API 配置清单](./docs/老板API配置清单.md) · [12 项实测与拉取说明](./docs/数据源实测与拉取说明.md) · [参考账号迭代思路](./docs/参考账号迭代思路拆解.md)
 
 在项目根目录运行 `python3 scripts/check_geo_apis.py` 做小样本联网预检，加 `--dry-run` 可离线查看配置。运行 `python3 scripts/plan_westlake_fetch.py` 查看双框、目录和体积。两条命令默认均不下载大包。公开数据无需配置，只有可选的云端裁图需要本机 `.env.local`。
