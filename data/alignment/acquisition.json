@@ -1,0 +1,132 @@
+{
+  "clock": "APFS birthtime to mtime, not request latency",
+  "source_count": 7,
+  "total_bytes": 1538073627,
+  "files": [
+    {
+      "path": "data/raw/osm/2308774.full.json",
+      "sha256": "3d31f2909374505b03699a184cc013d463151d6b8ac2bbb0a78201e6ccf1f568",
+      "bytes": 293364,
+      "start": "2026-12-26T16:03:52.996+08:00",
+      "end": "2026-12-26T16:03:52.997+08:00",
+      "seconds": 0.001,
+      "source": "osm",
+      "url": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3Brel%282308774%29%3B%28._%3B%3E%3E%3B%29%3Bout+body+qt%3B"
+    },
+    {
+      "path": "data/raw/geofabrik/zhejiang-latest.osm.pbf",
+      "sha256": "7f9c20cecc1a57ad20a77e43195c1be5f376ca91557cabb6c702fb120bb4cdc5",
+      "bytes": 92243170,
+      "start": "2026-12-26T16:03:40.509+08:00",
+      "end": "2026-12-26T16:04:23.429+08:00",
+      "seconds": 42.921,
+      "source": "geofabrik",
+      "url": "https://download.geofabrik.de/asia/china/zhejiang/zhejiang-latest.osm.pbf",
+      "publisher_md5": "f2eaeaf63e458a1b65af5bc1c4ce42f1"
+    },
+    {
+      "path": "data/raw/dem/Copernicus_DSM_COG_10_N30_00_E120_00_DEM.tif",
+      "sha256": "929b54f8bb3a51910e4a6b4ac9f052a607245fd0e43a0846b5501663d18af010",
+      "bytes": 47859448,
+      "start": "2026-12-26T16:07:41.452+08:00",
+      "end": "2026-12-26T16:08:06.535+08:00",
+      "seconds": 25.083,
+      "source": "dem",
+      "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N30_00_E120_00_DEM/Copernicus_DSM_COG_10_N30_00_E120_00_DEM.tif"
+    },
+    {
+      "path": "data/raw/sentinel2/S2A_51RTP_20261130_0_L2A_B04.tif",
+      "sha256": "a5596f562fde62ebc4a30ba5b10f7d29129f59c2734e40913bf057523b431e60",
+      "bytes": 231846939,
+      "start": "2026-12-26T16:03:39.800+08:00",
+      "end": "2026-12-26T16:05:28.851+08:00",
+      "seconds": 109.051,
+      "source": "sentinel2",
+      "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/R/TP/2026/11/S2A_51RTP_20261130_0_L2A/B04.tif"
+    },
+    {
+      "path": "data/raw/sentinel2/S2A_51RTP_20261130_0_L2A_B03.tif",
+      "sha256": "adeb7b1773ad0e0460c47a407ebcc5459ec98ad2d0b0b4a284e00a8794332a6a",
+      "bytes": 229649319,
+      "start": "2026-12-26T16:04:24.344+08:00",
+      "end": "2026-12-26T16:05:27.416+08:00",
+      "seconds": 63.073,
+      "source": "sentinel2",
+      "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/R/TP/2026/11/S2A_51RTP_20261130_0_L2A/B03.tif"
+    },
+    {
+      "path": "data/raw/sentinel2/S2A_51RTP_20261130_0_L2A_B02.tif",
+      "sha256": "adc301fdc9f303322d8f14aae8cf7a3faf8f628444036f659e358f00295d6f18",
+      "bytes": 223330507,
+      "start": "2026-12-26T16:05:28.239+08:00",
+      "end": "2026-12-26T16:08:34.246+08:00",
+      "seconds": 186.007,
+      "source": "sentinel2",
+      "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/R/TP/2026/11/S2A_51RTP_20261130_0_L2A/B02.tif"
+    },
+    {
+      "path": "data/raw/sentinel2/S2A_51RTP_20261130_0_L2A_SCL.tif",
+      "sha256": "2595fb280919dba29506de5e2a0b9f10cfaf32649dd3c5d2a00475a282968ca9",
+      "bytes": 4466890,
+      "start": "2026-12-26T16:05:29.622+08:00",
+      "end": "2026-12-26T16:05:40.694+08:00",
+      "seconds": 11.072,
+      "source": "sentinel2",
+      "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/R/TP/2026/11/S2A_51RTP_20261130_0_L2A/SCL.tif"
+    },
+    {
+      "path": "data/raw/cnbh/CNBH10m_X121Y31.tif",
+      "sha256": "ae7acbd2857c594a9d1359abb4a702e28c00cb1126910123a675ed4d1f1ff19d",
+      "bytes": 335234763,
+      "start": "2026-12-26T16:03:40.198+08:00",
+      "end": "2026-12-26T16:08:37.487+08:00",
+      "seconds": 297.289,
+      "source": "cnbh",
+      "url": "https://zenodo.org/api/records/7923866/files/CNBH10m_X121Y31.tif/content",
+      "publisher_md5": "72fccc03160010daeb697220e2c0db1b"
+    },
+    {
+      "path": "data/raw/chmv2/1321210303.tif",
+      "sha256": "8119a6e475a028e47890078c33b8bfad38d6793b364889d120f3fc920e417b6d",
+      "bytes": 191404647,
+      "start": "2026-12-26T16:05:44.627+08:00",
+      "end": "2026-12-26T16:06:53.190+08:00",
+      "seconds": 68.563,
+      "source": "chmv2",
+      "url": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/1321210303.tif"
+    },
+    {
+      "path": "data/raw/chmv2/1321210312.tif",
+      "sha256": "cfa1f899bc81f9542c1f5b007610542db2c652354af18fde49829da467314781",
+      "bytes": 88300648,
+      "start": "2026-12-26T16:06:54.400+08:00",
+      "end": "2026-12-26T16:07:15.486+08:00",
+      "seconds": 21.086,
+      "source": "chmv2",
+      "url": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/1321210312.tif"
+    },
+    {
+      "path": "data/raw/worldcover/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif",
+      "sha256": "f3859c80b7bd8d61a82f0adafee02378d418a2f1bafe32d8229b84301329c814",
+      "bytes": 93443932,
+      "start": "2026-12-26T16:07:16.603+08:00",
+      "end": "2026-12-26T16:07:40.274+08:00",
+      "seconds": 23.671,
+      "source": "worldcover",
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif"
+    }
+  ],
+  "baseline": {
+    "work/geo/base.json": "6699dc6037524fcab5b27d935485e87f41d7d64ea2b49920f5ea2c5a9c9506f3",
+    "work/geo/verified.json": "beb1c8354ede62a6e2154866b4b8cc238284a57e9618d70a38d4cc9aa0f654fc",
+    "work/geo/layout.json": "337871321fb8fdefe6876607fdd575236c0584aa68421c154ce30a24f5da5089",
+    "work/geo/kumi.xml": "e79e5813625eb0f5719853ac5ed2075dda0771f4d75c6027b48e60619d45de24",
+    "work/geo/ground.npz": "6918eb8e960d786852dbb1b0568a44bc5ae07fa1a613e2dbbf80cfa2087ea8c2",
+    "work/geo/terrain.py": "9c46a9b94f24a34b58f55a4cb155e3cae647617d53be4c3b97e2283b26560193",
+    "work/geo/dem.tif": "929b54f8bb3a51910e4a6b4ac9f052a607245fd0e43a0846b5501663d18af010",
+    "work/geo/verified_paths.py": "e73625cda62628518fb11b2bb12d7d2eefb6283193fc9555d6012c4a65cce929",
+    "work/geo/read.py": "fd09ede0dfa6e50b53a4c7f63cf0c11ae152ddf6798bec5e5cb509bd515beb71",
+    "work/geo/regions.py": "7a52089732e4e00c6ce3852d4a4e51d3fc2edd3c2cf2a84fa1828de9584055c8",
+    "outputs/guide/data.json": "7bb1a76c25049965ec51abd7525cd4877a4f8408827d91ddb8d3468c38e1625b"
+  }
+}

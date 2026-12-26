@@ -1,6 +1,21 @@
-.DS_Store
+.env
+.env.local
+.env.*
+!.env.example
+data/raw/
+scratch/
 __pycache__/
-*.pyc
+*.py[cod]
 *.blend*
 Thumbs.db
 render-frames/
+.venv/
+.DS_Store
+data/processed/
+# Read-only archival assets cached for standalone local walkthrough
+/guide/detail/
+/guide/film/
+/guide/frames/
+/guide/lake.glb
+/guide/bosque.bin
+/guide/crowns.bin
